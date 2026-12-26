@@ -264,16 +264,16 @@ function Todos({todos,member,reload,setError}:{todos:Todo[];member:Member|null;r
 
 function Wishes({wishes,member,userId,memberNames,reload,setError}:{wishes:Wish[];member:Member|null;userId:string|null;memberNames:Record<string,string>;reload:()=>Promise<void>;setError:(s:string)=>void}){
   const [open,setOpen]=useState(false),[category,setCategory]=useState<'Geschenk'|'Film'|'Ausflug'>('Geschenk'),[wish,setWish]=useState(''),[note,setNote]=useState(''),[filter,setFilter]=useState('Alle'),[fromFilter,setFromFilter]=useState('Alle')
-  const [forUserId,setForUserId]=useState(userId??'')
-  useEffect(()=>{if(userId&&!forUserId)setForUserId(userId)},[userId])
+  const [forUserId,setForUserId]=useState('')
   useEffect(()=>{if(open)setCategory(filter==='Alle'?'Geschenk':filter as 'Geschenk'|'Film'|'Ausflug')},[open,filter])
   const icons={Geschenk:'🎁',Film:'🎬',Ausflug:'🧭'}
   const create=async(e:FormEvent)=>{
     e.preventDefault();if(!supabase)return
     const user=(await supabase.auth.getUser()).data.user?.id
-    const targetId=member?.role==='admin' ? (forUserId||user) : user
+    if(member?.role==='admin'&&!forUserId){setError('Bitte einen Benutzer auswählen.');return}
+    const targetId=member?.role==='admin' ? forUserId : user
     const {error}=await supabase.from('wishes').insert({category,wish,note,created_by:user,for_user_id:targetId})
-    if(error)setError(formatError(error));else{setOpen(false);setWish('');setNote('');await reload()}
+    if(error)setError(formatError(error));else{setOpen(false);setWish('');setNote('');setForUserId('');await reload()}
   }
   const archive=async(w:Wish)=>{
     if(!supabase||!confirm('Wunsch archivieren?'))return
@@ -285,11 +285,13 @@ function Wishes({wishes,member,userId,memberNames,reload,setError}:{wishes:Wish[
     <div className="category-filter">{['Alle','Geschenk','Film','Ausflug'].map(c=><button key={c} className={filter===c?'active':''} onClick={()=>setFilter(c)}>{c==='Alle'?'Alle':icons[c as keyof typeof icons]}<span>{c}</span></button>)}</div>
     <label className="from-filter">Von <select value={fromFilter} onChange={e=>setFromFilter(e.target.value)}><option>Alle</option>{Object.values(memberNames).map(name=><option key={name}>{name}</option>)}</select></label>
     {open&&<form className="composer soft-card" onSubmit={create}>
-      {member?.role==='admin'&&<label>Für<select value={forUserId} onChange={e=>setForUserId(e.target.value)} required>{Object.entries(memberNames).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
+      {member?.role==='admin'
+        ? <label>Für<select value={forUserId} onChange={e=>setForUserId(e.target.value)} required><option value="">Bitte wählen</option>{Object.entries(memberNames).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+        : <label>Für<input value={userId ? memberNames[userId] ?? '' : ''} readOnly /></label>}
       <select aria-label="Kategorie" value={category} onChange={e=>setCategory(e.target.value as typeof category)}><option>Geschenk</option><option>Film</option><option>Ausflug</option></select>
       <input placeholder="Wunsch" value={wish} onChange={e=>setWish(e.target.value)} required/>
       <textarea placeholder="Hinweis" value={note} onChange={e=>setNote(e.target.value)}/>
-      <button className="primary-button">Hinzufügen</button>
+      <button className="primary-button" disabled={member?.role==='admin'&&!forUserId}>Hinzufügen</button>
     </form>}
     <div className="wish-list">{visible.map(w=>{const mine=w.created_by===userId;return <article className="wish-card" key={w.id}><div className={`wish-icon ${w.category}`}><span>{icons[w.category]}</span></div><div><strong>{w.wish}</strong><p>{memberNames[w.created_by]??'Familie'} → {memberNames[w.for_user_id??'']??'Familie'} · {w.category}{w.note&&` · ${w.note}`}</p></div>{(member?.role==='admin'||mine)&&<button className="archive" onClick={()=>archive(w)} aria-label="Archivieren">⌫</button>}</article>})}</div>
   </section>
