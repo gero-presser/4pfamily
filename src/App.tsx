@@ -1,0 +1,202 @@
+import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { recommendation, type Participation, type Walk } from './fairness'
+import { supabase, supabaseConfigured } from './supabaseClient'
+
+type Member = { auth_user_id: string; name: string; role: 'admin' | 'reader'; active: boolean }
+type Area = 'overview' | 'walks' | 'todos' | 'wishes'
+type Todo = { id: string; title: string; description: string; assignee: 'Nick'|'Bob'; due_date: string; status: 'open'|'done'|'archived' }
+type Wish = { id: string; category: 'Geschenk'|'Film'|'Ausflug'; wish: string; note: string; created_by: string; for_user_id?: string|null; archived_at: string|null }
+
+const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date())
+const dateMinus = (date: string, days: number) => {
+  const d = new Date(`${date}T12:00:00`); d.setDate(d.getDate()-days)
+  return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(d)
+}
+const labels: Record<Participation,string> = {nick:'Nick',bob:'Bob',both:'Beide',none:'Keiner'}
+const formatError=(x:unknown)=>x && typeof x==='object'&&'message'in x ? String((x as {message?:unknown}).message) : x instanceof Error ? x.message : 'Unbekannter Fehler'
+
+export function App(){
+  const [ready,setReady]=useState(false)
+  const [loggedIn,setLoggedIn]=useState(false)
+  const [email,setEmail]=useState('')
+  const [password,setPassword]=useState('')
+  const [error,setError]=useState('')
+  const [member,setMember]=useState<Member|null>(null)
+  const [userId,setUserId]=useState<string|null>(null)
+  const [memberNames,setMemberNames]=useState<Record<string,string>>({})
+  const [area,setArea]=useState<Area>('overview')
+  const [walks,setWalks]=useState<Walk[]>([])
+  const [startDate,setStartDate]=useState<string|null>(null)
+  const [todos,setTodos]=useState<Todo[]>([])
+  const [wishes,setWishes]=useState<Wish[]>([])
+
+  const loadData=async()=>{
+    if(!supabase)return
+    const [w,s,twi]=await Promise.all([
+      supabase.from('evening_walks').select('walk_date, participation').order('walk_date',{ascending:false}),
+      supabase.from('app_settings').select('fairness_start_date').single(),
+      supabase.from('todos').select('id,title,description,assignee,due_date,status').neq('status','archived').order('due_date',{ascending:true})
+    ])
+    if(w.error)throw w.error
+    if(s.error&&s.error.code!=='PGRST116')throw s.error
+    setWalks((w.data??[]) as unknown as Walk[])
+    setStartDate(s.data?.fairness_start_date??null)
+    if(!twi.error)setTodos((twi.data??[]) as unknown as Todo[])
+  }
+
+  const loadWishes=async()=>{
+    if(!supabase)return
+    const {data,error:e}=await supabase.from('wishes').select('id,category,wish,note,created_by,for_user_id,archived_at').is('archived_at',null).order('created_at',{ascending:false})
+    if(e)throw e
+    setWishes((data??[]) as unknown as Wish[])
+  }
+
+  useEffect(()=>{
+    if(!supabase){setReady(true);return}
+    supabase.auth.getSession().then(({data})=>setLoggedIn(Boolean(data.session)))
+    const {data}=supabase.auth.onAuthStateChange((_e,session)=>setLoggedIn(Boolean(session)))
+    setReady(true)
+    return()=>data.subscription.unsubscribe()
+  },[])
+
+  useEffect(()=>{
+    if(!loggedIn||!supabase)return
+    const client=supabase
+    void (async()=>{
+      try{
+        const currentUserId=(await client.auth.getUser()).data.user?.id ?? null
+        setUserId(currentUserId)
+        const memberResult=await client.from('family_members').select('auth_user_id,name,role,active').eq('auth_user_id',currentUserId).single()
+        if(memberResult.error)throw memberResult.error
+        const {data}=memberResult
+        setMember(data as Member)
+        const membersResult=await client.from('family_members').select('auth_user_id,name')
+        if(!membersResult.error) setMemberNames(Object.fromEntries((membersResult.data??[]).map(m=>[m.auth_user_id,m.name])))
+        await loadData()
+        await loadWishes()
+      }catch(x){setError(formatError(x))}
+    })()
+  },[loggedIn])
+
+  const login=async(event:FormEvent)=>{
+    event.preventDefault();setError('')
+    if(!supabase)return
+    const {error:loginError}=await supabase.auth.signInWithPassword({email,password})
+    if(loginError)setError('Anmeldung fehlgeschlagen.')
+  }
+  const logout=async()=>{await supabase?.auth.signOut();setMember(null)}
+
+  if(!supabaseConfigured||!supabase)return <main className="app-shell"><section className="soft-card error-card">Öffentliche Supabase-Konfiguration fehlt.</section></main>
+  if(!ready)return <main className="app-shell loading">Lade Sitzung…</main>
+  if(!loggedIn)return <main className="app-shell login-shell"><div className="brand-lockup"><img src={`${import.meta.env.BASE_URL}4Pfamily_logo.png`} alt="4Pfamily"/></div><form className="login-card" onSubmit={login}><p className="eyebrow">Willkommen zurück</p><h1>Moin!</h1><label>E-Mail<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Passwort<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/></label>{error&&<p className="inline-error">{error}</p>}<button className="primary-button">Anmelden</button></form></main>
+
+  return <main className="app-shell">
+    <header className="app-header">
+      <button className="brand-home" onClick={()=>setArea('overview')} aria-label="Zur Übersicht">
+        <img src={`${import.meta.env.BASE_URL}4Pfamily_logo.png`} alt="4Pfamily"/>
+      </button>
+      <div className="current-user">{member?.name ?? ''}</div>
+      <div className="header-actions">
+        <button className="refresh-global" onClick={()=>{void Promise.all([loadData(),loadWishes()]).catch(x=>setError(formatError(x)))}} aria-label="Aktualisieren">↻</button>
+      </div>
+    </header>
+    {error&&<p className="inline-error app-error">{error}</p>}
+    {area==='overview'&&<Overview setArea={setArea}/>}
+    {area==='walks'&&<WalkArea walks={walks} startDate={startDate} member={member} reload={loadData} setError={setError}/>}
+    {area==='todos'&&<Todos todos={todos} member={member} reload={loadData} setError={setError}/>}
+    {area==='wishes'&&<Wishes wishes={wishes} member={member} userId={userId} memberNames={memberNames} reload={loadWishes} setError={setError}/>}
+    <nav className="bottom-nav">
+      <button className={area==='overview'?'active':''} onClick={()=>setArea('overview')}>⌂<span>Übersicht</span></button>
+      <button className={area==='walks'?'active':''} onClick={()=>setArea('walks')}>🐾<span>Hunderunde</span></button>
+      <button className={area==='todos'?'active':''} onClick={()=>setArea('todos')}>✓<span>To Do</span></button>
+      <button className={area==='wishes'?'active':''} onClick={()=>setArea('wishes')}>★<span>Wünsche</span></button>
+    </nav>
+  </main>
+}
+
+function Overview({setArea}:{setArea:(a:Area)=>void}){
+  return <section className="overview"><h1>Was steht an?</h1><div className="area-grid">
+    <button className="area-card" onClick={()=>setArea('walks')}><span aria-hidden="true">🐾</span><strong>Hunderunde</strong><small>Wer ist dran?</small></button>
+    <button className="area-card" onClick={()=>setArea('todos')}><span aria-hidden="true">✓</span><strong>To Do</strong><small>Aufgaben</small></button>
+    <button className="area-card" onClick={()=>setArea('wishes')}><span aria-hidden="true">★</span><strong>Wünsche</strong><small>Familienliste</small></button>
+  </div></section>
+}
+
+function WalkArea({walks,startDate,member,reload,setError}:{walks:Walk[];startDate:string|null;member:Member|null;reload:()=>Promise<void>;setError:(s:string)=>void}){
+  const [selected,setSelected]=useState(today())
+  const [participation,setParticipation]=useState<Participation|null>(null)
+  useEffect(()=>setParticipation(walks.find(w=>w.walk_date===selected)?.participation??null),[walks,selected])
+  const rec=recommendation(walks,startDate)
+  const percent=rec.nick+rec.bob===0?50:rec.nick/(rec.nick+rec.bob)*100
+  const existing=walks.find(w=>w.walk_date===selected)
+  const dates=useMemo(()=>{
+    const now=new Date(`${today()}T12:00:00`)
+    const monday=new Date(now)
+    monday.setDate(now.getDate()-((now.getDay()+6)%7)-14)
+    return Array.from({length:21},(_,i)=>{
+      const d=new Date(monday);d.setDate(monday.getDate()+i)
+      return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(d)
+    })
+  },[])
+  return <div className="module">
+    <section className="hero"><p className="eyebrow">Wer ist dran?</p><h1>{rec.result==='?'?'Gleichstand':`${rec.result} ist dran`}</h1><p>{rec.reason}</p></section>
+    <section className="stats-card soft-card"><div className="stat-columns"><div><span className="color-dot nick"/><strong>{rec.nick}</strong><small>Nick</small></div><div><span className="color-dot bob"/><strong>{rec.bob}</strong><small>Bob</small></div></div><div className="split-bar"><span className="nick-bar" style={{width:`${percent}%`}}/><span className="bob-bar" style={{width:`${100-percent}%`}}/></div></section>
+    {member?.role==='admin'&&<section className="today-card soft-card"><div className="today-heading"><div><p className="eyebrow">{selected===today()?'Heute':selected}</p><h2>{new Date(`${selected}T12:00:00`).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</h2></div>{existing&&<span className="saved-pill">Gespeichert</span>}</div><form onSubmit={async e=>{e.preventDefault();if(!participation||!supabase)return;const {error}=await supabase.from('evening_walks').upsert({walk_date:selected,participation},{onConflict:'walk_date'});if(error)setError(formatError(error));else await reload()}}><div className="choices">{(['nick','bob','both','none'] as Participation[]).map(c=><button type="button" key={c} className={`choice choice-${c} ${participation===c?'selected':''}`} onClick={()=>setParticipation(c)}>{c==='both'?'Beide':c==='none'?'Keiner':labels[c]}</button>)}</div><div className="today-actions"><button className="primary-button" disabled={!participation}>{existing?'Aktualisieren':'Speichern'}</button>{existing&&<button type="button" className="delete-button" onClick={async()=>{if(!supabase||!confirm('Eintrag wirklich löschen?'))return;const {error}=await supabase.from('evening_walks').delete().eq('walk_date',selected);if(error)setError(formatError(error));else{setParticipation(null);await reload()}}}>Löschen</button>}</div></form></section>}
+    <section className="history-section"><div className="section-heading"><h2>Letzte Tage</h2></div><div className="weekday-row">{['Mo','Di','Mi','Do','Fr','Sa','So'].map(w=><span key={w}>{w}</span>)}</div><div className="day-grid">{dates.map(date=>{const d=new Date(`${date}T12:00:00`);const w=walks.find(x=>x.walk_date===date);return <button type="button" className={`day-cell ${date===selected?'active':''}`} key={date} onClick={()=>setSelected(date)}>{w?<ParticipationMark participation={w.participation}/>:<span className="missing-mark">×</span>}<small>{d.getDate()}</small></button>})}</div></section>
+  </div>
+}
+
+function ParticipationMark({participation}:{participation:Participation}){return <span className={`participation-mark participation-${participation}`} aria-label={labels[participation]} />}
+
+function Todos({todos,member,reload,setError}:{todos:Todo[];member:Member|null;reload:()=>Promise<void>;setError:(s:string)=>void}){
+  const [open,setOpen]=useState(false)
+  const [title,setTitle]=useState(''),[description,setDescription]=useState(''),[assignee,setAssignee]=useState<''|'Nick'|'Bob'>(''),[due,setDue]=useState(today())
+  const create=async(e:FormEvent)=>{
+    e.preventDefault();if(!supabase||!assignee)return
+    const user=(await supabase.auth.getUser()).data.user?.id
+    const {error}=await supabase.from('todos').insert({title,description,assignee,due_date:due,status:'open',created_by:user})
+    if(error)setError(formatError(error));else{setOpen(false);setTitle('');setDescription('');setAssignee('');await reload()}
+  }
+  const updateStatus=async(todo:Todo,status:'open'|'done'|'archived')=>{
+    if(!supabase)return
+    const {error}=await supabase.from('todos').update({status}).eq('id',todo.id)
+    if(error)setError(formatError(error));else await reload()
+  }
+  return <section className="module"><div className="module-heading"><div><h1>To Do</h1></div>{member?.role==='admin'&&<button className="round-action" onClick={()=>setOpen(!open)}>＋</button>}</div>
+    {open&&<form className="composer soft-card" onSubmit={create}><input placeholder="To Do" value={title} onChange={e=>setTitle(e.target.value)} required/><textarea placeholder="Beschreibung" value={description} onChange={e=>setDescription(e.target.value)}/><div className="form-row"><label>Für<select aria-label="Für" value={assignee} onChange={e=>setAssignee(e.target.value as ''|'Nick'|'Bob')} required><option value="">Bitte wählen</option><option>Nick</option><option>Bob</option></select></label><label>Bis<input type="date" value={due} onChange={e=>setDue(e.target.value)} required/></label></div><button className="primary-button" disabled={!assignee}>Hinzufügen</button></form>}
+    <div className="list">{todos.filter(t=>t.status!=='archived'&&(member?.role==='admin'||t.assignee===member?.name)).sort((a,b)=>a.due_date.localeCompare(b.due_date)).map(todo=><article className={`todo-card ${todo.status}`} key={todo.id}><button className="check" onClick={()=>updateStatus(todo,todo.status==='done'&&(member?.role==='admin')?'open':todo.status==='done'?'done':'done')} aria-label={todo.status==='done'&&(member?.role==='admin')?'Wieder öffnen':'Erledigt'}>{todo.status==='done'?'✓':''}</button><div><strong>{todo.title}</strong>{todo.description&&<p>{todo.description}</p>}<small>{todo.assignee} · bis {new Date(`${todo.due_date}T12:00:00`).toLocaleDateString('de-DE')}</small></div>{member?.role==='admin'&&<button className="archive" onClick={()=>updateStatus(todo,'archived')} aria-label="Archivieren">⌫</button>}</article>)}</div>
+  </section>
+}
+
+function Wishes({wishes,member,userId,memberNames,reload,setError}:{wishes:Wish[];member:Member|null;userId:string|null;memberNames:Record<string,string>;reload:()=>Promise<void>;setError:(s:string)=>void}){
+  const [open,setOpen]=useState(false),[category,setCategory]=useState<'Geschenk'|'Film'|'Ausflug'>('Geschenk'),[wish,setWish]=useState(''),[note,setNote]=useState(''),[filter,setFilter]=useState('Alle'),[fromFilter,setFromFilter]=useState('Alle')
+  const [forUserId,setForUserId]=useState(userId??'')
+  useEffect(()=>{if(userId&&!forUserId)setForUserId(userId)},[userId])
+  useEffect(()=>{if(open)setCategory(filter==='Alle'?'Geschenk':filter as 'Geschenk'|'Film'|'Ausflug')},[open,filter])
+  const icons={Geschenk:'🎁',Film:'🎬',Ausflug:'🧭'}
+  const create=async(e:FormEvent)=>{
+    e.preventDefault();if(!supabase)return
+    const user=(await supabase.auth.getUser()).data.user?.id
+    const targetId=member?.role==='admin' ? (forUserId||user) : user
+    const {error}=await supabase.from('wishes').insert({category,wish,note,created_by:user,for_user_id:targetId})
+    if(error)setError(formatError(error));else{setOpen(false);setWish('');setNote('');await reload()}
+  }
+  const archive=async(w:Wish)=>{
+    if(!supabase||!confirm('Wunsch archivieren?'))return
+    const {error}=await supabase.from('wishes').update({archived_at:new Date().toISOString()}).eq('id',w.id)
+    if(error)setError(formatError(error));else await reload()
+  }
+  const visible=wishes.filter(w=>(filter==='Alle'||w.category===filter)&&(fromFilter==='Alle'||memberNames[w.created_by]===fromFilter))
+  return <section className="module"><div className="module-heading"><div><h1>Wünsche</h1></div><button className="round-action" onClick={()=>setOpen(!open)}>＋</button></div>
+    <div className="category-filter">{['Alle','Geschenk','Film','Ausflug'].map(c=><button key={c} className={filter===c?'active':''} onClick={()=>setFilter(c)}>{c==='Alle'?'Alle':icons[c as keyof typeof icons]}<span>{c}</span></button>)}</div>
+    <label className="from-filter">Von <select value={fromFilter} onChange={e=>setFromFilter(e.target.value)}><option>Alle</option>{Object.values(memberNames).map(name=><option key={name}>{name}</option>)}</select></label>
+    {open&&<form className="composer soft-card" onSubmit={create}>
+      {member?.role==='admin'&&<label>Für<select value={forUserId} onChange={e=>setForUserId(e.target.value)} required>{Object.entries(memberNames).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
+      <select aria-label="Kategorie" value={category} onChange={e=>setCategory(e.target.value as typeof category)}><option>Geschenk</option><option>Film</option><option>Ausflug</option></select>
+      <input placeholder="Wunsch" value={wish} onChange={e=>setWish(e.target.value)} required/>
+      <textarea placeholder="Hinweis" value={note} onChange={e=>setNote(e.target.value)}/>
+      <button className="primary-button">Hinzufügen</button>
+    </form>}
+    <div className="wish-list">{visible.map(w=>{const mine=w.created_by===userId;return <article className="wish-card" key={w.id}><div className={`wish-icon ${w.category}`}><span>{icons[w.category]}</span></div><div><strong>{w.wish}</strong><p>{memberNames[w.created_by]??'Familie'} → {memberNames[w.for_user_id??'']??'Familie'} · {w.category}{w.note&&` · ${w.note}`}</p></div>{(member?.role==='admin'||mine)&&<button className="archive" onClick={()=>archive(w)} aria-label="Archivieren">⌫</button>}</article>})}</div>
+  </section>
+}
