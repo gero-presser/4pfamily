@@ -281,6 +281,12 @@ button { cursor: pointer; }
 .today-heading { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
 .today-heading h2 { margin:0; font-size:21px; letter-spacing:-.02em; }
 .saved-pill { color:white; background:var(--brand-blue); border-radius:999px; padding:7px 10px; font-size:11px; font-weight:800; }
+.save-feedback { display:flex;align-items:center;gap:9px;margin:14px 0 2px;padding:11px 13px;border-radius:14px;font-size:13px;font-weight:800;animation:feedback-in .18s ease-out; }
+.save-feedback span { width:24px;height:24px;display:grid;place-items:center;border-radius:50%;font-size:15px; }
+.save-feedback.success { color:#22643b;background:#edf8f1;border:1px solid #bedcca; }
+.save-feedback.success span { color:white;background:#2f8558; }
+.save-feedback.error { color:#963347;background:#fff0f3;border:1px solid #efbbc5; }
+.save-feedback.error span { color:white;background:#b83e57; }
 
 .choices {
   display: grid;

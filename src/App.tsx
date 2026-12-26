@@ -278,7 +278,14 @@ function Overview({setArea,walks,startDate,todos,wishes,member}:{setArea:(a:Area
 function WalkArea({walks,startDate,member,reload,setError}:{walks:Walk[];startDate:string|null;member:Member|null;reload:()=>Promise<void>;setError:(s:string)=>void}){
   const [selected,setSelected]=useState(today())
   const [participation,setParticipation]=useState<Participation|null>(null)
+  const [saving,setSaving]=useState(false)
+  const [saveFeedback,setSaveFeedback]=useState<{kind:'success'|'error';text:string}|null>(null)
   useEffect(()=>setParticipation(walks.find(w=>w.walk_date===selected)?.participation??null),[walks,selected])
+  useEffect(()=>{
+    if(!saveFeedback)return
+    const timer=window.setTimeout(()=>setSaveFeedback(null),2600)
+    return()=>window.clearTimeout(timer)
+  },[saveFeedback])
   const rec=recommendation(walks,startDate)
   const percent=rec.nick+rec.bob===0?50:rec.nick/(rec.nick+rec.bob)*100
   const existing=walks.find(w=>w.walk_date===selected)
@@ -295,7 +302,28 @@ function WalkArea({walks,startDate,member,reload,setError}:{walks:Walk[];startDa
     <p className="page-kicker">Hunderunde</p>
     <section className="hero"><p className="eyebrow">Wer ist dran?</p><h1>{rec.result==='?'?'Gleichstand':`${rec.result} ist dran`}</h1><p>{rec.reason}</p></section>
     <section className="stats-card soft-card"><div className="stat-columns"><div><span className="color-dot nick"/><strong>{rec.nick}</strong><small>Nick</small></div><div><span className="color-dot bob"/><strong>{rec.bob}</strong><small>Bob</small></div></div><div className="split-bar"><span className="nick-bar" style={{width:`${percent}%`}}/><span className="bob-bar" style={{width:`${100-percent}%`}}/></div></section>
-    {member?.role==='admin'&&<section className="today-card soft-card"><div className="today-heading"><div><p className="eyebrow">{selected===today()?'Heute':selected}</p><h2>{new Date(`${selected}T12:00:00`).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</h2></div>{existing&&<span className="saved-pill">Gespeichert</span>}</div><form onSubmit={async e=>{e.preventDefault();if(!participation||!supabase)return;const {error}=await supabase.from('evening_walks').upsert({walk_date:selected,participation},{onConflict:'walk_date'});if(error)setError(formatError(error));else await reload()}}><div className="choices">{(['nick','bob','both','none'] as Participation[]).map(c=><button type="button" key={c} className={`choice choice-${c} ${participation===c?'selected':''}`} onClick={()=>setParticipation(c)}>{c==='both'?'Beide':c==='none'?'Keiner':labels[c]}</button>)}</div><div className="today-actions"><button className="primary-button" disabled={!participation}>{existing?'Aktualisieren':'Speichern'}</button>{existing&&<button type="button" className="delete-button" onClick={async()=>{if(!supabase||!confirm('Eintrag wirklich löschen?'))return;const {error}=await supabase.from('evening_walks').delete().eq('walk_date',selected);if(error)setError(formatError(error));else{setParticipation(null);await reload()}}}>Löschen</button>}</div></form></section>}
+    {member?.role==='admin'&&<section className="today-card soft-card">
+      <div className="today-heading"><div><p className="eyebrow">{selected===today()?'Heute':selected}</p><h2>{new Date(`${selected}T12:00:00`).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</h2></div>{existing&&<span className="saved-pill">Gespeichert</span>}</div>
+      {saveFeedback&&<div className={`save-feedback ${saveFeedback.kind}`} role="status"><span aria-hidden="true">{saveFeedback.kind==='success'?'✓':'!'}</span>{saveFeedback.text}</div>}
+      <form onSubmit={async e=>{
+        e.preventDefault();if(!participation||!supabase)return
+        setSaving(true);setSaveFeedback(null)
+        const {error}=await supabase.from('evening_walks').upsert({walk_date:selected,participation},{onConflict:'walk_date'})
+        setSaving(false)
+        if(error){setError(formatError(error));setSaveFeedback({kind:'error',text:'Speichern fehlgeschlagen'})}
+        else{await reload();setSaveFeedback({kind:'success',text:existing?'Eintrag aktualisiert':'Eintrag gespeichert'})}
+      }}>
+        <div className="choices">{(['nick','bob','both','none'] as Participation[]).map(c=><button type="button" key={c} className={`choice choice-${c} ${participation===c?'selected':''}`} onClick={()=>{setParticipation(c);setSaveFeedback(null)}}>{c==='both'?'Beide':c==='none'?'Keiner':labels[c]}</button>)}</div>
+        <div className="today-actions"><button className="primary-button" disabled={!participation||saving}>{saving?'Speichert…':existing?'Aktualisieren':'Speichern'}</button>{existing&&<button type="button" className="delete-button" disabled={saving} onClick={async()=>{
+          if(!supabase||!confirm('Eintrag wirklich löschen?'))return
+          setSaving(true);setSaveFeedback(null)
+          const {error}=await supabase.from('evening_walks').delete().eq('walk_date',selected)
+          setSaving(false)
+          if(error){setError(formatError(error));setSaveFeedback({kind:'error',text:'Löschen fehlgeschlagen'})}
+          else{setParticipation(null);await reload();setSaveFeedback({kind:'success',text:'Eintrag gelöscht'})}
+        }}>Löschen</button>}</div>
+      </form>
+    </section>}
     <section className="history-section"><div className="section-heading"><h2>Letzte Tage</h2></div><div className="weekday-row">{['Mo','Di','Mi','Do','Fr','Sa','So'].map(w=><span key={w}>{w}</span>)}</div><div className="day-grid">{dates.map(date=>{const d=new Date(`${date}T12:00:00`);const w=walks.find(x=>x.walk_date===date);return <button type="button" className={`day-cell ${date===selected?'active':''}`} key={date} onClick={()=>setSelected(date)}>{w?<ParticipationMark participation={w.participation}/>:<span className="missing-mark">×</span>}<small>{d.getDate()}</small></button>})}</div></section>
   </div>
 }
