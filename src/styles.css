@@ -304,6 +304,8 @@ button { cursor: pointer; }
   flex:1;
 }
 .primary-button:disabled { opacity:.35; cursor:not-allowed; }
+.secondary-button { min-height:44px;border:1px solid #d9dce2;border-radius:14px;background:white;color:#20233a;font-weight:800; }
+.todo-card,.wish-card { cursor:pointer; }
 .delete-button { border:0; background:#fff1f1; color:#b83e57; border-radius:16px; padding:0 16px; font-weight:800; }
 
 .history-section { margin-top: 24px; }
