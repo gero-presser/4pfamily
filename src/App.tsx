@@ -304,7 +304,10 @@ function Todos({todos,member,reload,setError}:{todos:Todo[];member:Member|null;r
         p_todo_id:editingTodoId,p_title:title,p_description:description,p_assignee:assignee,p_due_date:due
       })
       if(error)setError(formatError(error))
-      else{setOpen(false);setEditingTodoId(null);setTitle('');setDescription('');setAssignee('');await reload()}
+      else{
+        await reload()
+        setOpen(false);setEditingTodoId(null);setTitle('');setDescription('');setAssignee('')
+      }
       return
     }
     const user=(await supabase.auth.getUser()).data.user?.id
@@ -350,7 +353,7 @@ function Wishes({wishes,member,userId,memberNames,reload,setError}:{wishes:Wish[
   const [forUserId,setForUserId]=useState('')
   const [search,setSearch]=useState('')
   const [editingWishId,setEditingWishId]=useState<string|null>(null)
-  useEffect(()=>{if(open)setCategory(filter==='Alle'?'Geschenk':filter as 'Geschenk'|'Film'|'Ausflug')},[open,filter])
+  useEffect(()=>{if(open&&!editingWishId)setCategory(filter==='Alle'?'Geschenk':filter as 'Geschenk'|'Film'|'Ausflug')},[open,filter,editingWishId])
   const icons={Geschenk:'🎁',Film:'🎬',Ausflug:'🧭'}
   const create=async(e:FormEvent)=>{
     e.preventDefault();if(!supabase)return
@@ -362,7 +365,10 @@ function Wishes({wishes,member,userId,memberNames,reload,setError}:{wishes:Wish[
         p_wish_id:editingWishId,p_category:category,p_wish:wish,p_note:note,p_for_user_id:targetId
       })
       if(error)setError(formatError(error))
-      else{setOpen(false);setEditingWishId(null);setWish('');setNote('');setForUserId('');await reload()}
+      else{
+        await reload()
+        setOpen(false);setEditingWishId(null);setWish('');setNote('');setForUserId('')
+      }
       return
     }
     const {error}=await supabase.from('wishes').insert({category,wish,note,created_by:user,for_user_id:targetId})
