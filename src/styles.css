@@ -358,6 +358,9 @@ button { cursor: pointer; }
   background:#fafafe;
   color:#20233a;
 }
+.password-field input { margin-top:7px; }
+.show-password { border:0; background:transparent; color:var(--brand-blue); font-weight:800; min-height:44px; }
+.success-message { color:#4a5568; line-height:1.45; }
 
 .inline-error { color:#b83e57; background:#fff1f4; border-radius:12px; padding:10px 12px; margin:0; font-size:13px; }
 .app-error { margin-bottom:12px; }

@@ -1,6 +1,7 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { recommendation, type Participation, type Walk } from './fairness'
 import { supabase, supabaseConfigured } from './supabaseClient'
+import { validatePassword } from './password'
 
 type Member = { auth_user_id: string; name: string; role: 'admin' | 'reader'; active: boolean }
 type Area = 'overview' | 'walks' | 'todos' | 'wishes'
@@ -21,6 +22,13 @@ export function App(){
   const [email,setEmail]=useState('')
   const [password,setPassword]=useState('')
   const [error,setError]=useState('')
+  const [recoveryMode,setRecoveryMode]=useState(false)
+  const [recoveryPassword,setRecoveryPassword]=useState('')
+  const [recoveryConfirmation,setRecoveryConfirmation]=useState('')
+  const [showRecoveryPasswords,setShowRecoveryPasswords]=useState(false)
+  const [recoverySuccess,setRecoverySuccess]=useState(false)
+  const [recoverySaving,setRecoverySaving]=useState(false)
+  const recoveryRef=useRef(false)
   const [member,setMember]=useState<Member|null>(null)
   const [userId,setUserId]=useState<string|null>(null)
   const [memberNames,setMemberNames]=useState<Record<string,string>>({})
@@ -53,8 +61,27 @@ export function App(){
 
   useEffect(()=>{
     if(!supabase){setReady(true);return}
-    supabase.auth.getSession().then(({data})=>setLoggedIn(Boolean(data.session)))
-    const {data}=supabase.auth.onAuthStateChange((_e,session)=>setLoggedIn(Boolean(session)))
+    const recoveryInUrl = window.location.hash.includes('type=recovery') ||
+      new URLSearchParams(window.location.hash.replace(/^#/, '')).get('type') === 'recovery' ||
+      new URLSearchParams(window.location.search).get('type') === 'recovery'
+    if (recoveryInUrl) { recoveryRef.current=true; setRecoveryMode(true) }
+
+    supabase.auth.getSession().then(({data,error:sessionError})=>{
+      if (sessionError) setError(formatError(sessionError))
+      if (recoveryInUrl && !data.session) setError('Der Recovery-Link ist ungültig oder abgelaufen.')
+      if (!recoveryRef.current) setLoggedIn(Boolean(data.session))
+    })
+    const {data}=supabase.auth.onAuthStateChange((event,session)=>{
+      if(event==='PASSWORD_RECOVERY'){
+        recoveryRef.current=true
+        setRecoveryMode(true)
+        setLoggedIn(false)
+        setError('')
+        return
+      }
+      if(!recoveryRef.current && event !== 'SIGNED_OUT') setLoggedIn(Boolean(session))
+      if(event==='SIGNED_OUT') setLoggedIn(false)
+    })
     setReady(true)
     return()=>data.subscription.unsubscribe()
   },[])
@@ -86,8 +113,51 @@ export function App(){
   }
   const logout=async()=>{await supabase?.auth.signOut();setMember(null)}
 
+  const saveRecoveryPassword=async(event:FormEvent)=>{
+    event.preventDefault()
+    if(!supabase)return
+    const validationError=validatePassword(recoveryPassword,recoveryConfirmation)
+    if(validationError){setError(validationError);return}
+    setRecoverySaving(true)
+    setError('')
+    const {error:updateError}=await supabase.auth.updateUser({password:recoveryPassword})
+    setRecoverySaving(false)
+    if(updateError){setError(updateError.message);return}
+    setRecoverySuccess(true)
+    setRecoveryMode(false)
+    recoveryRef.current=false
+    setLoggedIn(false)
+    await supabase.auth.signOut()
+  }
+
   if(!supabaseConfigured||!supabase)return <main className="app-shell"><section className="soft-card error-card">Öffentliche Supabase-Konfiguration fehlt.</section></main>
   if(!ready)return <main className="app-shell loading">Lade Sitzung…</main>
+  if(recoveryMode||recoverySuccess)return <main className="app-shell login-shell">
+    <div className="brand-lockup"><img src={`${import.meta.env.BASE_URL}4Pfamily_logo.png`} alt="4Pfamily"/></div>
+    <form className="login-card" onSubmit={saveRecoveryPassword}>
+      <p className="eyebrow">Passwort zurücksetzen</p>
+      {recoverySuccess ? <>
+        <h1>Geschafft!</h1>
+        <p className="success-message">Das Passwort wurde gespeichert. Bitte melde dich anschließend erneut an.</p>
+        <button type="button" className="primary-button" onClick={()=>{setRecoverySuccess(false);window.location.assign(`${import.meta.env.BASE_URL}`)}}>Zur Anmeldung</button>
+      </> : <>
+        <h1>Neues Passwort</h1>
+        <label>Neues Passwort
+          <div className="password-field">
+            <input type={showRecoveryPasswords?'text':'password'} value={recoveryPassword} onChange={e=>setRecoveryPassword(e.target.value)} required minLength={8} autoComplete="new-password"/>
+          </div>
+        </label>
+        <label>Passwort bestätigen
+          <div className="password-field">
+            <input type={showRecoveryPasswords?'text':'password'} value={recoveryConfirmation} onChange={e=>setRecoveryConfirmation(e.target.value)} required minLength={8} autoComplete="new-password"/>
+          </div>
+        </label>
+        <button type="button" className="show-password" onClick={()=>setShowRecoveryPasswords(v=>!v)}>{showRecoveryPasswords?'Passwörter verbergen':'Passwörter anzeigen'}</button>
+        {error&&<p className="inline-error">{error}</p>}
+        <button className="primary-button" disabled={recoverySaving}>{recoverySaving?'Wird gespeichert…':'Speichern'}</button>
+      </>}
+    </form>
+  </main>
   if(!loggedIn)return <main className="app-shell login-shell"><div className="brand-lockup"><img src={`${import.meta.env.BASE_URL}4Pfamily_logo.png`} alt="4Pfamily"/></div><form className="login-card" onSubmit={login}><p className="eyebrow">Willkommen zurück</p><h1>Moin!</h1><label>E-Mail<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Passwort<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/></label>{error&&<p className="inline-error">{error}</p>}<button className="primary-button">Anmelden</button></form></main>
 
   return <main className="app-shell">
