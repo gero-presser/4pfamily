@@ -1,6 +1,12 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { recommendation, type Participation, type Walk } from './fairness'
-import { supabase, supabaseConfigured } from './supabaseClient'
+import {
+  clearPasswordRecoveryDetection,
+  consumePasswordRecoveryDetection,
+  subscribePasswordRecovery,
+  supabase,
+  supabaseConfigured
+} from './supabaseClient'
 import { validatePassword } from './password'
 
 type Member = { auth_user_id: string; name: string; role: 'admin' | 'reader'; active: boolean }
@@ -61,10 +67,24 @@ export function App(){
 
   useEffect(()=>{
     if(!supabase){setReady(true);return}
-    const recoveryInUrl = window.location.hash.includes('type=recovery') ||
-      new URLSearchParams(window.location.hash.replace(/^#/, '')).get('type') === 'recovery' ||
-      new URLSearchParams(window.location.search).get('type') === 'recovery'
-    if (recoveryInUrl) { recoveryRef.current=true; setRecoveryMode(true) }
+    const hashParams=new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const searchParams=new URLSearchParams(window.location.search)
+    const recoveryInUrl = hashParams.get('type') === 'recovery' ||
+      searchParams.get('type') === 'recovery' ||
+      window.location.hash.includes('type=recovery')
+    const authError=hashParams.get('error_description') ?? searchParams.get('error_description')
+    if(authError){
+      setError(authError.replace(/\+/g,' '))
+    }
+    if (recoveryInUrl || consumePasswordRecoveryDetection()) { recoveryRef.current=true; setRecoveryMode(true) }
+
+    const unsubscribeRecovery = subscribePasswordRecovery((detected) => {
+      if (!detected) return
+      recoveryRef.current=true
+      setRecoveryMode(true)
+      setLoggedIn(false)
+      setError('')
+    })
 
     supabase.auth.getSession().then(({data,error:sessionError})=>{
       if (sessionError) setError(formatError(sessionError))
@@ -83,7 +103,10 @@ export function App(){
       if(event==='SIGNED_OUT') setLoggedIn(false)
     })
     setReady(true)
-    return()=>data.subscription.unsubscribe()
+    return()=>{
+      data.subscription.unsubscribe()
+      unsubscribeRecovery()
+    }
   },[])
 
   useEffect(()=>{
@@ -126,6 +149,7 @@ export function App(){
     setRecoverySuccess(true)
     setRecoveryMode(false)
     recoveryRef.current=false
+    clearPasswordRecoveryDetection()
     setLoggedIn(false)
     await supabase.auth.signOut()
   }
