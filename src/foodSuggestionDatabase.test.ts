@@ -42,7 +42,7 @@ describe('Essenstipp-Datenbank in isoliertem PostgreSQL', () => {
       insert into public.dish_ratings values ('${dish}', '${member}', 0), ('${dish}', '${other}', 5);
     `)
     const base = await readFile(new URL('../supabase/migrations/20260106000000_food_suggestions.sql', import.meta.url), 'utf8')
-    const guard = await readFile(new URL('../supabase/migrations/20260107000000_food_suggestion_generation_guard.sql', import.meta.url), 'utf8')
+    const guard = await readFile(new URL('../supabase/migrations/20261227155938_food_suggestion_generation_guard.sql', import.meta.url), 'utf8')
     await db.exec(base)
     await db.exec(guard)
   }, 30000)
