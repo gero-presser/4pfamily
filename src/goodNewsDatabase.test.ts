@@ -31,7 +31,7 @@ describe('Good-News-Datenbank in isoliertem PostgreSQL', () => {
       insert into auth.users values ${[...members, outsider, inactive].map(id => `('${id}')`).join(',')};
       insert into public.family_members values ${members.map(id => `('${id}', true)`).join(',')}, ('${inactive}', false);
     `)
-    await db.exec(await readFile(new URL('../supabase/migrations/20261227170000_good_news.sql', import.meta.url), 'utf8'))
+    await db.exec(await readFile(new URL('../supabase/migrations/20261227165946_good_news.sql', import.meta.url), 'utf8'))
     await db.exec(`
       insert into public.good_news_articles(id, original_url, original_title, source, author, published_at, processed_at, is_current, headline, summary, topic, selected_at)
       values ('${first}', 'https://commission.europa.eu/news/first', 'Erster Titel', 'Europäische Kommission', 'Europäische Kommission', now(), now(), true, 'Erste Nachricht', 'Eine gute Nachricht.', 'Welt', now());
