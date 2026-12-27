@@ -52,6 +52,7 @@ export function App(){
   const [dishes,setDishes]=useState<Dish[]>([])
   const [dishRatings,setDishRatings]=useState<DishRating[]>([])
   const [foodSuggestion,setFoodSuggestion]=useState<FoodSuggestion|null>(null)
+  const [foodSuggestionNotice,setFoodSuggestionNotice]=useState('')
   const [refreshing,setRefreshing]=useState(false)
   const [actionFeedback,setActionFeedback]=useState('')
   const [online,setOnline]=useState(navigator.onLine)
@@ -112,8 +113,15 @@ export function App(){
     if(ratingResult.error)throw ratingResult.error
     setDishes((dishResult.data??[]) as Dish[])
     setDishRatings((ratingResult.data??[]) as DishRating[])
-    const dismissedIds=new Set((dismissalResult.data??[]).map(d=>d.suggestion_id))
-    setFoodSuggestion(suggestionResult.data && !dismissedIds.has(suggestionResult.data.id)?suggestionResult.data as FoodSuggestion:null)
+    if(suggestionResult.error||dismissalResult.error){
+      setFoodSuggestion(null)
+      setFoodSuggestionNotice('Essenstipp vorübergehend nicht verfügbar.')
+    }else{
+      const dismissedIds=new Set((dismissalResult.data??[]).map(d=>d.suggestion_id))
+      const suggestion=suggestionResult.data
+      setFoodSuggestion(suggestion && !dismissedIds.has(suggestion.id)?suggestion as FoodSuggestion:null)
+      setFoodSuggestionNotice(suggestion?'':'Heute ist noch kein Essenstipp verfügbar.')
+    }
   }
 
   useEffect(()=>{
@@ -275,7 +283,7 @@ export function App(){
     {area==='walks'&&<WalkArea walks={walks} startDate={startDate} member={member} reload={loadData} setError={setError}/>}
     {area==='todos'&&<Todos todos={todos} member={member} reload={loadData} setError={setError}/>}
     {area==='wishes'&&<Wishes wishes={wishes} member={member} userId={userId} memberNames={memberNames} reload={loadWishes} setError={setError}/>}
-    {area==='food'&&<Food dishes={dishes} ratings={dishRatings} suggestion={foodSuggestion} member={member} userId={userId} memberNames={memberNames} reload={loadFood} setError={setError}/>}
+    {area==='food'&&<Food dishes={dishes} ratings={dishRatings} suggestion={foodSuggestion} suggestionNotice={foodSuggestionNotice} member={member} userId={userId} memberNames={memberNames} reload={loadFood} setError={setError}/>}
     <nav className="bottom-nav">
       <button className={area==='overview'?'active':''} onClick={goOverview} aria-label="Übersicht">⌂<span>Übersicht</span></button>
       <button className={area==='walks'?'active':''} onClick={()=>setArea('walks')} aria-label="Hunderunde">🐾<span>Hunderunde</span></button>
@@ -416,7 +424,7 @@ function Todos({todos,member,reload,setError}:{todos:Todo[];member:Member|null;r
   </section>
 }
 
-function Food({dishes,ratings,suggestion,member,userId,memberNames,reload,setError}:{dishes:Dish[];ratings:DishRating[];suggestion:FoodSuggestion|null;member:Member|null;userId:string|null;memberNames:Record<string,string>;reload:()=>Promise<void>;setError:(s:string)=>void}){
+function Food({dishes,ratings,suggestion,suggestionNotice,member,userId,memberNames,reload,setError}:{dishes:Dish[];ratings:DishRating[];suggestion:FoodSuggestion|null;suggestionNotice:string;member:Member|null;userId:string|null;memberNames:Record<string,string>;reload:()=>Promise<void>;setError:(s:string)=>void}){
   const [selected,setSelected]=useState<string|null>(null)
   const [creating,setCreating]=useState(false)
   const [name,setName]=useState('')
@@ -496,6 +504,7 @@ function Food({dishes,ratings,suggestion,member,userId,memberNames,reload,setErr
       <p>✨ Unser Essenstipp des Tages</p><h2>{suggestion.dish_name}</h2><small>{suggestion.reason}</small>
       <div><button className="primary-button" onClick={()=>void acceptSuggestion()}>Hinzufügen</button><button className="secondary-button" onClick={()=>void dismissSuggestion()}>Nicht interessant</button></div>
     </section>}
+    {!selected&&suggestionNotice&&<p className="food-suggestion-notice">{suggestionNotice}</p>}
     {creating&&<form className="composer soft-card" onSubmit={submitDish}><input placeholder="Gericht" value={name} onChange={e=>setName(e.target.value)} required/><textarea placeholder="Notiz" value={description} onChange={e=>setDescription(e.target.value)}/><button className="primary-button">Hinzufügen</button></form>}
     {!current&&<div className="food-toolbar">
       <label><span>Sortieren</span><select value={sort} onChange={e=>setSort(e.target.value as 'Bewertung'|'Name'|'Anzahl Bewertungen'|'Datum'|'Meine Bewertung')}><option>Bewertung</option><option>Name</option><option>Anzahl Bewertungen</option><option>Datum</option><option>Meine Bewertung</option></select></label>

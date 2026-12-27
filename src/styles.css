@@ -175,6 +175,7 @@ button { cursor: pointer; }
 .food-suggestion small { display:block;color:#666b78;line-height:1.4; }
 .food-suggestion>div { display:flex;gap:8px;margin-top:12px; }
 .food-suggestion>div button { flex:1; }
+.food-suggestion-notice { margin:8px 0;color:#555d6c;font-size:13px; }
 .dish-admin-actions { display:flex;gap:8px;margin:8px 0; }
 .dish-admin-actions button { min-height:48px;border:0;border-radius:12px;padding:0 16px;background:#eef0ff;color:var(--brand-blue);font-weight:800; }
 .dish-admin-actions .archive { background:#fff0f3;color:#b83e57; }

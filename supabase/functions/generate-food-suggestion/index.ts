@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { foodContext, validSuggestion } from './helpers.ts'
 
 const corsHeaders={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type'}
 
@@ -20,48 +21,54 @@ Deno.serve(async (req)=>{
   const berlinValue=(type:string)=>berlinParts.find(p=>p.type===type)?.value
   if(berlinValue('hour') !== '06') return new Response(JSON.stringify({created:false,reason:'Nicht Berlin 06:00'}),{headers:{...corsHeaders,'Content-Type':'application/json'}})
   const berlinDate=`${berlinValue('year')}-${berlinValue('month')}-${berlinValue('day')}`
-  const {data:existing}=await supabase.from('food_suggestions').select('id').eq('suggestion_date',berlinDate).maybeSingle()
-  if(existing)return new Response(JSON.stringify({created:false}),{headers:{...corsHeaders,'Content-Type':'application/json'}})
+  const {data:reserved,error:reserveError}=await supabase.rpc('reserve_food_suggestion_generation')
+  if(reserveError)return new Response('Generierung nicht verfügbar',{status:503,headers:corsHeaders})
+  if(!reserved)return new Response(JSON.stringify({created:false,reason:'Bereits versucht'}),{headers:{...corsHeaders,'Content-Type':'application/json'}})
 
-  const [{data:dishes},{data:ratings},{data:recent}]=await Promise.all([
-    supabase.from('dishes').select('name'),
-    supabase.from('dish_ratings').select('dish_id,rating'),
+  const [dishResult,recentResult]=await Promise.all([
+    supabase.rpc('food_suggestion_rating_context'),
     supabase.from('food_suggestions').select('dish_name').order('suggestion_date',{ascending:false}).limit(30)
   ])
+  if(dishResult.error||recentResult.error)return new Response('Gerichte nicht verfügbar',{status:503,headers:corsHeaders})
+  const dishes=dishResult.data
+  const prompt=foodContext(dishes,recentResult.data.map(r=>r.dish_name))
 
-  const prompt={dishes:(dishes??[]).map(d=>d.name).slice(0,120),ratings:(ratings??[]).slice(0,300),recent:(recent??[]).map(r=>r.dish_name).slice(0,30)}
   const controller=new AbortController()
   const timeout=setTimeout(()=>controller.abort(),15000)
-  let openAiResponse:Response
+  let openAi
   try{
-    openAiResponse=await fetch('https://api.openai.com/v1/chat/completions',{
+    const openAiResponse=await fetch('https://api.openai.com/v1/chat/completions',{
       method:'POST',
       signal:controller.signal,
       headers:{Authorization:`Bearer ${openAiKey}`,'Content-Type':'application/json'},
       body:JSON.stringify({
         model:'gpt-4o-mini',
         temperature:.7,
-        response_format:{type:'json_object'},
+        max_tokens:200,
+        response_format:{type:'json_schema',json_schema:{name:'food_suggestion',strict:true,schema:{
+          type:'object',properties:{name:{type:'string'},reason:{type:'string'}},required:['name','reason'],additionalProperties:false
+        }}},
         messages:[
           {role:'system',content:'Du schlägst ein neues Familiengericht vor. Antworte ausschließlich JSON mit name und reason. reason maximal 25 Wörter. Das Gericht darf nicht in dishes vorkommen.'},
           {role:'user',content:JSON.stringify(prompt)}
         ]
       })
     })
+    if(!openAiResponse.ok)return new Response('OpenAI Fehler',{status:502,headers:corsHeaders})
+    openAi=await openAiResponse.json()
   }catch{
     return new Response('OpenAI nicht erreichbar',{status:503,headers:corsHeaders})
   }finally{clearTimeout(timeout)}
 
-  if(!openAiResponse.ok)return new Response('OpenAI Fehler',{status:502,headers:corsHeaders})
-  const openAi=await openAiResponse.json()
-  let result:{name:string;reason:string}
-  try{result=JSON.parse(openAi.choices?.[0]?.message?.content??'{}')}catch{return new Response('Ungültige KI-Antwort',{status:502,headers:corsHeaders})}
-  if(!result.name||!result.reason)return new Response('Ungültige KI-Antwort',{status:502,headers:corsHeaders})
-  result.reason=result.reason.trim().split(/\s+/).slice(0,25).join(' ')
-  const exists=(dishes??[]).some(d=>d.name.toLocaleLowerCase('de')===result.name.toLocaleLowerCase('de'))
+  let parsed:unknown
+  try{parsed=JSON.parse(openAi.choices?.[0]?.message?.content??'{}')}catch{return new Response('Ungültige KI-Antwort',{status:502,headers:corsHeaders})}
+  const result=validSuggestion(parsed,dishes)
+  if(!result)return new Response('Ungültiger oder bereits vorhandener Vorschlag',{status:502,headers:corsHeaders})
+  const {data:exists,error:existsError}=await supabase.rpc('food_suggestion_name_exists',{p_name:result.name})
+  if(existsError)return new Response('Gerichte nicht verfügbar',{status:503,headers:corsHeaders})
   if(exists)return new Response('Vorgeschlagenes Gericht existiert bereits',{status:409,headers:corsHeaders})
 
-  const {error}=await supabase.from('food_suggestions').insert({suggestion_date:berlinDate,dish_name:String(result.name).slice(0,120),reason:String(result.reason).slice(0,300)})
-  if(error)return new Response(error.message,{status:500,headers:corsHeaders})
+  const {error}=await supabase.from('food_suggestions').insert({suggestion_date:berlinDate,dish_name:result.name,reason:result.reason})
+  if(error)return new Response('Vorschlag konnte nicht gespeichert werden',{status:500,headers:corsHeaders})
   return new Response(JSON.stringify({created:true}),{headers:{...corsHeaders,'Content-Type':'application/json'}})
 })

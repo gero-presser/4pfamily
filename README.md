@@ -11,6 +11,20 @@ Mobile-first PWA für die abendliche Hunderunde. Diese Implementierung enthält 
 
 Keine Secret-/Service-Role-Schlüssel oder privaten Keys in das Repository oder Browser-Build eintragen.
 
+## Täglicher Essenstipp
+
+Der Essenstipp wird ausschließlich durch die Edge Function um 06:00 Uhr deutscher Zeit
+erzeugt. Ein Datenbankeintrag begrenzt die Generierung auf einen Versuch pro Tag,
+auch wenn mehrere Aufrufe gleichzeitig eintreffen. Schlägt dieser Versuch fehl,
+bleibt die App nutzbar; ein neuer Versuch erfolgt erst am nächsten Tag.
+
+Für den Cron-Job `pg_cron` und `pg_net` aktivieren. In Supabase Vault werden
+`4pfamily_supabase_url` und `4pfamily_cron_secret` benötigt. Letzteres muss dem
+Edge-Function-Secret `CRON_SECRET` entsprechen; zusätzlich benötigt die Function
+das Secret `OPENAI_API_KEY`. `Verify JWT` muss ausschließlich für diese Function
+deaktiviert sein, da sie das Cron-Secret selbst prüft. Die Datei
+`supabase/cron_food_suggestion.sql` enthält die Zeitplanung.
+
 ## Supabase
 
 Migrationen liegen in `supabase/migrations` und werden in dieser Reihenfolge angewendet. Keine produktiven Daten oder Accounts werden per Migration angelegt.
