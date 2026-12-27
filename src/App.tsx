@@ -264,7 +264,7 @@ export function App(){
     {!online&&<div className="offline-banner" role="status">Offline – letzte Daten werden angezeigt.</div>}
     {(actionFeedback||toast)&&<div className="action-feedback" role="status">{toast||actionFeedback}</div>}
     {error&&<p className="inline-error app-error">{error}</p>}
-    {area==='overview'&&<Overview setArea={setArea} walks={walks} startDate={startDate} todos={todos} wishes={wishes} member={member}/>}
+    {area==='overview'&&<Overview setArea={setArea} walks={walks} startDate={startDate} todos={todos} wishes={wishes} dishes={dishes} member={member}/>}
     {area==='walks'&&<WalkArea walks={walks} startDate={startDate} member={member} reload={loadData} setError={setError}/>}
     {area==='todos'&&<Todos todos={todos} member={member} reload={loadData} setError={setError}/>}
     {area==='wishes'&&<Wishes wishes={wishes} member={member} userId={userId} memberNames={memberNames} reload={loadWishes} setError={setError}/>}
@@ -279,21 +279,16 @@ export function App(){
   </main>
 }
 
-function Overview({setArea,walks,startDate,todos,wishes,member}:{setArea:(a:Area)=>void;walks:Walk[];startDate:string|null;todos:Todo[];wishes:Wish[];member:Member|null}){
+function Overview({setArea,walks,startDate,todos,wishes,dishes,member}:{setArea:(a:Area)=>void;walks:Walk[];startDate:string|null;todos:Todo[];wishes:Wish[];dishes:Dish[];member:Member|null}){
   const rec=recommendation(walks,startDate)
   const openTodos=todos.filter(todo=>todo.status==='open'&&(member?.role==='admin'||todo.assignee===member?.name))
   const activeWishes=wishes.filter(wish=>!wish.archived_at)
   return <section className="overview"><p className="page-kicker">Übersicht</p><h1>Was steht an?</h1>
-    <div className="dashboard-summary">
-      <button onClick={()=>setArea('walks')}><span>Hunderunde</span><strong>{rec.result==='?'?'Gleichstand':`${rec.result} ist dran`}</strong></button>
-      <button onClick={()=>setArea('todos')}><span>To Do</span><strong>{openTodos.length} offen</strong></button>
-      <button onClick={()=>setArea('wishes')}><span>Wünsche</span><strong>{activeWishes.length} aktiv</strong></button>
-    </div>
     <div className="area-grid">
-    <button className="area-card" onClick={()=>setArea('walks')}><span aria-hidden="true">🐾</span><strong>Hunderunde</strong><small>Wer ist dran?</small></button>
-    <button className="area-card" onClick={()=>setArea('todos')}><span aria-hidden="true">✓</span><strong>To Do</strong><small>Aufgaben</small></button>
-    <button className="area-card" onClick={()=>setArea('wishes')}><span aria-hidden="true">★</span><strong>Wünsche</strong><small>Familienliste</small></button>
-    <button className="area-card" onClick={()=>setArea('food')}><span aria-hidden="true">🍽</span><strong>Essen</strong><small>Gemeinsam bewerten</small></button>
+    <button className="area-card" onClick={()=>setArea('walks')}><span aria-hidden="true">🐾</span><div className="area-card-copy"><strong>Hunderunde</strong><small>{rec.result==='?'?'Gleichstand':'Wer ist dran?'}</small></div><b className="area-status">{rec.result==='?'?'–':`${rec.result} dran`}</b></button>
+    <button className="area-card" onClick={()=>setArea('todos')}><span aria-hidden="true">✓</span><div className="area-card-copy"><strong>To Do</strong><small>Aufgaben</small></div><b className="area-status">{openTodos.length} offen</b></button>
+    <button className="area-card" onClick={()=>setArea('wishes')}><span aria-hidden="true">★</span><div className="area-card-copy"><strong>Wünsche</strong><small>Familienliste</small></div><b className="area-status">{activeWishes.length} aktiv</b></button>
+    <button className="area-card" onClick={()=>setArea('food')}><span aria-hidden="true">🍽</span><div className="area-card-copy"><strong>Essen</strong><small>Gemeinsam bewerten</small></div><b className="area-status">{dishes.length} insgesamt</b></button>
   </div></section>
 }
 
