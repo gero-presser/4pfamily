@@ -419,7 +419,7 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
   const [creating,setCreating]=useState(false)
   const [name,setName]=useState('')
   const [description,setDescription]=useState('')
-  const [sort,setSort]=useState<'Bewertung'|'Name'|'Anzahl'|'Datum'>('Bewertung')
+  const [sort,setSort]=useState<'Bewertung'|'Name'|'Anzahl Bewertungen'|'Datum'|'Meine Bewertung'>('Bewertung')
   const [sortDirection,setSortDirection]=useState<'asc'|'desc'>('desc')
   const [unratedOnly,setUnratedOnly]=useState(false)
   const [nameFilter,setNameFilter]=useState('')
@@ -439,8 +439,15 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
     .sort((a,b)=>{
       let comparison=0
       if(sort==='Name') comparison=a.name.localeCompare(b.name,'de')
-      else if(sort==='Anzahl') comparison=dishRatings(a.id).length-dishRatings(b.id).length
+      else if(sort==='Anzahl Bewertungen') comparison=dishRatings(a.id).length-dishRatings(b.id).length
       else if(sort==='Datum') comparison=new Date(a.created_at).getTime()-new Date(b.created_at).getTime()
+      else if(sort==='Meine Bewertung'){
+        const aOwn=dishRatings(a.id).find(r=>r.user_id===userId)?.rating
+        const bOwn=dishRatings(b.id).find(r=>r.user_id===userId)?.rating
+        comparison=(aOwn??-1)-(bOwn??-1)
+        if(aOwn===undefined&&bOwn!==undefined) comparison=-1
+        if(aOwn!==undefined&&bOwn===undefined) comparison=1
+      }
       else comparison=(average(a.id)??-1)-(average(b.id)??-1)
       if(comparison===0) comparison=a.name.localeCompare(b.name,'de')
       return sortDirection==='asc'?comparison:-comparison
@@ -473,7 +480,7 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
     <div className="module-heading"><div><p className="page-kicker">Essen</p><h1>Gerichte</h1></div><button className="round-action" onClick={()=>setCreating(v=>!v)} aria-label="Gericht hinzufügen">＋</button></div>
     {creating&&<form className="composer soft-card" onSubmit={submitDish}><input placeholder="Gericht" value={name} onChange={e=>setName(e.target.value)} required/><textarea placeholder="Notiz" value={description} onChange={e=>setDescription(e.target.value)}/><button className="primary-button">Hinzufügen</button></form>}
     {!current&&<div className="food-toolbar">
-      <label><span>Sortieren</span><select value={sort} onChange={e=>setSort(e.target.value as 'Bewertung'|'Name'|'Anzahl'|'Datum')}><option>Bewertung</option><option>Name</option><option>Anzahl</option><option>Datum</option></select></label>
+      <label><span>Sortieren</span><select value={sort} onChange={e=>setSort(e.target.value as 'Bewertung'|'Name'|'Anzahl Bewertungen'|'Datum'|'Meine Bewertung')}><option>Bewertung</option><option>Name</option><option>Anzahl Bewertungen</option><option>Datum</option><option>Meine Bewertung</option></select></label>
       <button className="sort-direction" onClick={()=>setSortDirection(d=>d==='asc'?'desc':'asc')} aria-label="Sortierreihenfolge umkehren">{sortDirection==='desc'?'↓':'↑'}</button>
       <div className="dish-filter-row">
         <label className="dish-name-filter"><span>Gericht suchen</span><input value={nameFilter} onChange={e=>setNameFilter(e.target.value)} placeholder="Name eingeben" /></label>
