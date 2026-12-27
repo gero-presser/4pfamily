@@ -422,7 +422,6 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
   const [sort,setSort]=useState<'Bewertung'|'Name'|'Anzahl'|'Datum'>('Bewertung')
   const [sortDirection,setSortDirection]=useState<'asc'|'desc'>('desc')
   const [unratedOnly,setUnratedOnly]=useState(false)
-  const [ratedByMeOnly,setRatedByMeOnly]=useState(false)
   const [nameFilter,setNameFilter]=useState('')
   const [editingDish,setEditingDish]=useState(false)
   const [editName,setEditName]=useState('')
@@ -435,9 +434,7 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
     .filter(dish=>{
       const ownRating=ratings.some(r=>r.dish_id===dish.id&&r.user_id===userId)
       if(unratedOnly&&!ownRating)return true
-      if(ratedByMeOnly&&ownRating)return true
-      if(!unratedOnly&&!ratedByMeOnly)return true
-      return false
+      return !unratedOnly
     })
     .sort((a,b)=>{
       let comparison=0
@@ -478,10 +475,9 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
     {!current&&<div className="food-toolbar">
       <label><span>Sortieren</span><select value={sort} onChange={e=>setSort(e.target.value as 'Bewertung'|'Name'|'Anzahl'|'Datum')}><option>Bewertung</option><option>Name</option><option>Anzahl</option><option>Datum</option></select></label>
       <button className="sort-direction" onClick={()=>setSortDirection(d=>d==='asc'?'desc':'asc')} aria-label="Sortierreihenfolge umkehren">{sortDirection==='desc'?'↓':'↑'}</button>
-      <label className="dish-name-filter"><span>Gericht suchen</span><input value={nameFilter} onChange={e=>setNameFilter(e.target.value)} placeholder="Name eingeben" /></label>
-      <div className="personal-rating-filters">
-        <label className="unrated-filter"><input type="checkbox" checked={unratedOnly} onChange={e=>{setUnratedOnly(e.target.checked);if(e.target.checked)setRatedByMeOnly(false)}} /><span>Von mir noch nicht bewertet</span></label>
-        <label className="unrated-filter"><input type="checkbox" checked={ratedByMeOnly} onChange={e=>{setRatedByMeOnly(e.target.checked);if(e.target.checked)setUnratedOnly(false)}} /><span>Meine Bewertungen</span></label>
+      <div className="dish-filter-row">
+        <label className="dish-name-filter"><span>Gericht suchen</span><input value={nameFilter} onChange={e=>setNameFilter(e.target.value)} placeholder="Name eingeben" /></label>
+        <label className="unrated-filter"><input type="checkbox" checked={unratedOnly} onChange={e=>setUnratedOnly(e.target.checked)} /><span>Von mir noch nicht bewertet</span></label>
       </div>
     </div>}
     {current?<div className="dish-detail soft-card">
@@ -493,11 +489,12 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
       <h3>Meine Bewertung</h3><div className="star-picker">{[0,1,2,3,4,5].map(r=><button key={r} className={dishRatings(current.id).find(x=>x.user_id===userId)?.rating===r?'active':''} onClick={()=>setRating(current.id,r)} aria-label={r===0?'0 Sterne':`${r} Sterne`}>{r===0?'0':'★'.repeat(r)}</button>)}</div>
     </div>:<div className="dish-list">{sorted.map(dish=>{
       const avg=average(dish.id),count=dishRatings(dish.id).length
+      const ownRating=dishRatings(dish.id).find(r=>r.user_id===userId)?.rating
       const ratingClass=avg===null?'none':avg>=4?'good':avg>=3?'medium':'poor'
       const isNew=(Date.now()-new Date(dish.created_at).getTime())<=7*24*60*60*1000
       return <button className="dish-row" key={dish.id} onClick={()=>setSelected(dish.id)}>
         <span className="dish-name">{dish.name}{isNew&&<em className="new-badge">Neu</em>}</span>
-        <span className={`dish-rating ${ratingClass}`}>{avg===null?<><b>–</b><small>Keine Bewertung</small></>:<><b>{avg.toFixed(1)} ★</b><small>{count} {count===1?'Bewertung':'Bewertungen'}</small></>}</span>
+        <span className={`dish-rating ${ratingClass}`}>{avg===null?<><b>–</b><small>Ich: {ownRating===undefined?'–':ownRating+'★'} · {count} Insg.</small></>:<><b>{avg.toFixed(1)} ★</b><small>Ich: {ownRating===undefined?'–':ownRating+'★'} · {count} Insg.</small></>}</span>
       </button>
     })}</div>}
   </section>
