@@ -25,6 +25,55 @@ das Secret `OPENAI_API_KEY`. `Verify JWT` muss ausschließlich für diese Functi
 deaktiviert sein, da sie das Cron-Secret selbst prüft. Die Datei
 `supabase/cron_food_suggestion.sql` enthält die Zeitplanung.
 
+## 4P Good News
+
+Die Startseite zeigt eine gemeinsame Nachricht; Ausblendungen gelten nur für das
+jeweilige Mitglied. Das Aktualisieren der App liest ausschließlich vorhandene
+Daten und startet keine KI. Nach 48 Stunden wird die Nachricht als älter
+gekennzeichnet, nach sieben Tagen nicht mehr angezeigt.
+
+Die Quellen sind die [Europäische Kommission](https://commission.europa.eu/legal-notice_en)
+und [Horizon Magazine](https://projects.research-and-innovation.ec.europa.eu/en/horizon-magazine/republish-our-stories)
+(jeweils CC BY 4.0, soweit für die verwendeten Inhalte anwendbar). Auszüge
+werden nur kurzzeitig zur Auswahl verarbeitet; gespeichert werden Metadaten und
+eine gekennzeichnete KI-Zusammenfassung. Quelle, Autor und Original werden
+angegeben. WDR und Tagesschau werden wegen ihrer Nutzungsbedingungen nicht an
+OpenAI weitergegeben; ein geeigneter Dortmunder Feed ist derzeit nicht
+nachgewiesen. Die geografische und thematische Abdeckung ist daher begrenzt.
+
+Der ausschließlich serverseitige Prozess nutzt `gpt-4o-mini`, maximal einmal pro
+Berliner Zeitslot und dreimal pro Tag. Eine atomare Datenbankreservierung schützt
+gegen doppelte Aufrufe; bei Fehlern erfolgt kein erneuter Versuch im selben Slot.
+Die KI erhält nur begrenzte RSS-Metadaten und darf nur gelieferte IDs auswählen;
+Links stammen ausschließlich aus zulässigen Feeds. RSS-Inhalte sind
+unvertrauenswürdig und werden nicht als Anweisungen verwendet. Wie bei allen
+Sprachmodellen lassen sich jedoch sachliche Fehler oder die Beeinflussung durch
+manipulierte Texte nicht vollständig technisch ausschließen.
+
+### Einrichtung und Betrieb
+
+1. Zunächst ein **separates Testprojekt** verwenden, Migrationen in der
+   vorgesehenen Reihenfolge anwenden und Anmeldungen sowie RLS testen.
+2. `generate-good-news` in diesem Projekt bereitstellen. Supabase stellt
+   `SUPABASE_URL` und `SUPABASE_SERVICE_ROLE_KEY` serverseitig bereit;
+   zusätzlich müssen `OPENAI_API_KEY` und `CRON_SECRET` als Edge-Function-Secrets
+   vorhanden sein. Keine Secret-Werte in Dateien, Chat oder Browser hinterlegen.
+3. Für **diese Function** die Supabase-JWT-Prüfung beim Deployment deaktivieren
+   (`--no-verify-jwt`); stattdessen prüft die Function selbst den bestehenden
+   `CRON_SECRET`. Die JWT-Einstellung anderer Functions bleibt unverändert.
+4. `pg_cron`, `pg_net` und Vault im Testprojekt aktivieren und dort die
+   Vault-Einträge `4pfamily_supabase_url` und `4pfamily_cron_secret` anlegen.
+   Der Secret-Wert muss dem gleichnamigen Edge-Secret entsprechen.
+   Anschließend `supabase/cron_good_news.sql` ausführen. Der stündliche Cron
+   prüft die Berliner Ortszeit und löst nur um 06:00, 14:00 und 22:00 Uhr aus;
+   die Datenbank prüft den Slot erneut und berücksichtigt die Zeitumstellung.
+5. Testläufe, RLS, individuelle Ausblendung, Protokolle und die OpenAI-Nutzung
+   prüfen. Der Cron meldet zunächst nur die HTTP-Einreihung; den Erfolg der
+   Function separat in den Edge-Logs und `good_news_runs` kontrollieren.
+6. **Produktion:** Erst nach vorhandenem aktuellem Backup und ausdrücklicher
+   Freigabe Migration, Function und Cron in dieser Reihenfolge bereitstellen.
+   Keine Datenbank-Resets oder destruktiven Migrationen ausführen.
+
 ## Supabase
 
 Migrationen liegen in `supabase/migrations` und werden in dieser Reihenfolge angewendet. Keine produktiven Daten oder Accounts werden per Migration angelegt.
