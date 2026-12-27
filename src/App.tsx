@@ -420,13 +420,25 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
   const [name,setName]=useState('')
   const [description,setDescription]=useState('')
   const [sort,setSort]=useState<'Bewertung'|'Name'>('Bewertung')
+  const [sortDirection,setSortDirection]=useState<'asc'|'desc'>('desc')
+  const [countSort,setCountSort]=useState(false)
+  const [unratedOnly,setUnratedOnly]=useState(false)
   const [editingDish,setEditingDish]=useState(false)
   const [editName,setEditName]=useState('')
   const [editDescription,setEditDescription]=useState('')
   const current=dishes.find(d=>d.id===selected)
   const dishRatings=(dishId:string)=>ratings.filter(r=>r.dish_id===dishId)
   const average=(dishId:string)=>averageRatings(dishRatings(dishId))
-  const sorted=[...dishes].sort((a,b)=>sort==='Name'?a.name.localeCompare(b.name,'de'):((average(b.id)??-1)-(average(a.id)??-1)||a.name.localeCompare(b.name,'de')))
+  const sorted=[...dishes]
+    .filter(dish=>!unratedOnly||!ratings.some(r=>r.dish_id===dish.id&&r.user_id===userId))
+    .sort((a,b)=>{
+      let comparison=0
+      if(sort==='Name') comparison=a.name.localeCompare(b.name,'de')
+      else if(countSort) comparison=dishRatings(a.id).length-dishRatings(b.id).length
+      else comparison=(average(a.id)??-1)-(average(b.id)??-1)
+      if(comparison===0) comparison=a.name.localeCompare(b.name,'de')
+      return sortDirection==='asc'?comparison:-comparison
+    })
   const submitDish=async(e:FormEvent)=>{
     e.preventDefault();if(!supabase)return
     const user=(await supabase.auth.getUser()).data.user?.id
@@ -454,7 +466,12 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
   return <section className="module">
     <div className="module-heading"><div><p className="page-kicker">Essen</p><h1>Gerichte</h1></div><button className="round-action" onClick={()=>setCreating(v=>!v)} aria-label="Gericht hinzufügen">＋</button></div>
     {creating&&<form className="composer soft-card" onSubmit={submitDish}><input placeholder="Gericht" value={name} onChange={e=>setName(e.target.value)} required/><textarea placeholder="Notiz" value={description} onChange={e=>setDescription(e.target.value)}/><button className="primary-button">Hinzufügen</button></form>}
-    <div className="food-toolbar"><button className={sort==='Bewertung'?'active':''} onClick={()=>setSort('Bewertung')}>Bewertung</button><button className={sort==='Name'?'active':''} onClick={()=>setSort('Name')}>Name</button><button onClick={()=>void reload()}>↻</button></div>
+    <div className="food-toolbar">
+      <label><span>Sortieren</span><select value={countSort?'Anzahl':sort} onChange={e=>{const value=e.target.value;if(value==='Anzahl'){setCountSort(true);setSort('Bewertung')}else{setCountSort(false);setSort(value as 'Bewertung'|'Name')}}}><option>Bewertung</option><option>Name</option><option>Anzahl</option></select></label>
+      <button className="sort-direction" onClick={()=>setSortDirection(d=>d==='asc'?'desc':'asc')} aria-label="Sortierreihenfolge umkehren">{sortDirection==='desc'?'↓':'↑'}</button>
+      <button onClick={()=>void reload()} aria-label="Bewertungen aktualisieren">↻</button>
+      <label className="unrated-filter"><input type="checkbox" checked={unratedOnly} onChange={e=>setUnratedOnly(e.target.checked)} /><span>Noch nicht bewertet</span></label>
+    </div>
     {current?<div className="dish-detail soft-card">
       <button className="back-button" onClick={()=>setSelected(null)}>‹ Übersicht</button><h2>{current.name}</h2>{current.description&&<p>{current.description}</p>}
       {member?.role==='admin'&&<div className="dish-admin-actions"><button onClick={()=>{setEditingDish(true);setEditName(current.name);setEditDescription(current.description??'')}}>Bearbeiten</button><button className="archive" onClick={()=>deleteDish(current)}>Löschen</button></div>}
@@ -462,9 +479,13 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
       <DishSummary ratings={dishRatings(current.id)} />
       <div className="individual-ratings">{Object.entries(memberNames).map(([id,name])=>{const found=dishRatings(current.id).find(r=>r.user_id===id);return <div key={id}><span>{name}</span><strong>{found?`${found.rating}/5`:'–'}</strong></div>})}</div>
       <h3>Meine Bewertung</h3><div className="star-picker">{[0,1,2,3,4,5].map(r=><button key={r} className={dishRatings(current.id).find(x=>x.user_id===userId)?.rating===r?'active':''} onClick={()=>setRating(current.id,r)} aria-label={r===0?'0 Sterne':`${r} Sterne`}>{r===0?'0':'★'.repeat(r)}</button>)}</div>
-    </div>:<div className="dish-grid">{sorted.map(dish=>{
+    </div>:<div className="dish-list">{sorted.map(dish=>{
       const avg=average(dish.id),count=dishRatings(dish.id).length
-      return <button className="dish-card" key={dish.id} onClick={()=>setSelected(dish.id)}><span className="dish-symbol">🍽</span><strong>{dish.name}</strong>{avg===null?<small>Noch keine Bewertungen</small>:<small>{avg.toFixed(1)} ★ · {count} {count===1?'Bewertung':'Bewertungen'}</small>}</button>
+      const ratingClass=avg===null?'none':avg>=4?'good':avg>=3?'medium':'poor'
+      return <button className="dish-row" key={dish.id} onClick={()=>setSelected(dish.id)}>
+        <strong>{dish.name}</strong>
+        <span className={`dish-rating ${ratingClass}`}>{avg===null?<><b>–</b><small>Keine Bewertung</small></>:<><b>{avg.toFixed(1)} ★</b><small>{count} {count===1?'Bewertung':'Bewertungen'}</small></>}</span>
+      </button>
     })}</div>}
   </section>
 }

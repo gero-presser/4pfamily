@@ -144,13 +144,23 @@ button { cursor: pointer; }
 .weather-card small { color:#777d94; }
 .weather-meta { display:grid;justify-items:end;gap:2px;font-size:12px;color:#777d94; }
 .weather-meta button { width:44px;height:44px;border:0;border-radius:12px;background:#eef0ff;color:var(--brand-blue);font-size:20px; }
-.food-toolbar { display:flex;gap:8px;margin:12px 0; }
-.food-toolbar button { flex:1;min-height:44px;border:1px solid #dfe2ea;border-radius:12px;background:white;color:#777d94;font-weight:800; }
-.food-toolbar button.active { color:white;background:var(--brand-blue); }
-.dish-grid { display:grid;grid-template-columns:repeat(2,1fr);gap:10px; }
-.dish-card { min-height:150px;border:1px solid #dde0e7;border-radius:22px;background:linear-gradient(145deg,#fff,#f1f3f7);box-shadow:0 10px24px rgba(32,35,58,.10);display:grid;justify-items:center;align-content:center;gap:7px;padding:12px;color:#20233a; }
-.dish-card small { color:#777d94;text-align:center; }
-.dish-symbol { font-size:32px; }
+.food-toolbar { display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;gap:6px;margin:8px 0;align-items:end; }
+.food-toolbar label:first-child { display:grid;gap:3px;color:#777d94;font-size:10px;font-weight:800;text-transform:uppercase; }
+.food-toolbar select { width:100%;height:44px;border:1px solid #dfe2ea;border-radius:12px;background:white;color:#20233a;padding:0 8px;font-size:13px;font-weight:800; }
+.food-toolbar>button { width:44px;height:44px;border:1px solid #dfe2ea;border-radius:12px;background:white;color:#20233a;font-weight:800; }
+.unrated-filter { grid-column:1/-1;display:flex;align-items:center;gap:8px;color:#777d94;font-size:12px;text-transform:none;min-height:44px; }
+.unrated-filter input { width:18px;height:18px;accent-color:var(--brand-blue); }
+.dish-list { background:white;border-radius:18px;overflow:hidden;border:1px solid #e3e5eb;box-shadow:0 8px20px rgba(32,35,58,.06); }
+.dish-row { width:100%;min-height:56px;border:0;border-bottom:1px solid #eceef3;background:white;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;padding:7px 12px;color:#20233a; }
+.dish-row:last-child { border-bottom:0; }
+.dish-row>strong { overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px; }
+.dish-rating { display:grid;justify-items:end;min-width:74px;line-height:1.05; }
+.dish-rating b { font-size:16px; }
+.dish-rating small { color:#777d94;font-size:10px;margin-top:3px;text-align:right; }
+.dish-rating.good b { color:#23844b; }
+.dish-rating.medium b { color:#c27a16; }
+.dish-rating.poor b { color:#b83e57; }
+.dish-rating.none b { color:#777d94; }
 .dish-detail { padding:18px;margin-top:12px;position:relative; }
 .dish-detail h2 { margin:8px 0 4px; }
 .dish-admin-actions { display:flex;gap:8px;margin:8px 0; }
