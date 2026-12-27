@@ -422,6 +422,8 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
   const [sort,setSort]=useState<'Bewertung'|'Name'|'Anzahl'|'Datum'>('Bewertung')
   const [sortDirection,setSortDirection]=useState<'asc'|'desc'>('desc')
   const [unratedOnly,setUnratedOnly]=useState(false)
+  const [ratedByMeOnly,setRatedByMeOnly]=useState(false)
+  const [nameFilter,setNameFilter]=useState('')
   const [editingDish,setEditingDish]=useState(false)
   const [editName,setEditName]=useState('')
   const [editDescription,setEditDescription]=useState('')
@@ -429,7 +431,14 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
   const dishRatings=(dishId:string)=>ratings.filter(r=>r.dish_id===dishId)
   const average=(dishId:string)=>averageRatings(dishRatings(dishId))
   const sorted=[...dishes]
-    .filter(dish=>!unratedOnly||!ratings.some(r=>r.dish_id===dish.id&&r.user_id===userId))
+    .filter(dish=>dish.name.toLocaleLowerCase('de').includes(nameFilter.trim().toLocaleLowerCase('de')))
+    .filter(dish=>{
+      const ownRating=ratings.some(r=>r.dish_id===dish.id&&r.user_id===userId)
+      if(unratedOnly&&!ownRating)return true
+      if(ratedByMeOnly&&ownRating)return true
+      if(!unratedOnly&&!ratedByMeOnly)return true
+      return false
+    })
     .sort((a,b)=>{
       let comparison=0
       if(sort==='Name') comparison=a.name.localeCompare(b.name,'de')
@@ -469,7 +478,11 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
     {!current&&<div className="food-toolbar">
       <label><span>Sortieren</span><select value={sort} onChange={e=>setSort(e.target.value as 'Bewertung'|'Name'|'Anzahl'|'Datum')}><option>Bewertung</option><option>Name</option><option>Anzahl</option><option>Datum</option></select></label>
       <button className="sort-direction" onClick={()=>setSortDirection(d=>d==='asc'?'desc':'asc')} aria-label="Sortierreihenfolge umkehren">{sortDirection==='desc'?'↓':'↑'}</button>
-      <label className="unrated-filter"><input type="checkbox" checked={unratedOnly} onChange={e=>setUnratedOnly(e.target.checked)} /><span>Noch nicht bewertet</span></label>
+      <label className="dish-name-filter"><span>Gericht suchen</span><input value={nameFilter} onChange={e=>setNameFilter(e.target.value)} placeholder="Name eingeben" /></label>
+      <div className="personal-rating-filters">
+        <label className="unrated-filter"><input type="checkbox" checked={unratedOnly} onChange={e=>{setUnratedOnly(e.target.checked);if(e.target.checked)setRatedByMeOnly(false)}} /><span>Von mir noch nicht bewertet</span></label>
+        <label className="unrated-filter"><input type="checkbox" checked={ratedByMeOnly} onChange={e=>{setRatedByMeOnly(e.target.checked);if(e.target.checked)setUnratedOnly(false)}} /><span>Meine Bewertungen</span></label>
+      </div>
     </div>}
     {current?<div className="dish-detail soft-card">
       <button className="back-button" onClick={()=>setSelected(null)}>‹ Übersicht</button><h2>{current.name}</h2>{current.description&&<p>{current.description}</p>}
