@@ -419,9 +419,8 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
   const [creating,setCreating]=useState(false)
   const [name,setName]=useState('')
   const [description,setDescription]=useState('')
-  const [sort,setSort]=useState<'Bewertung'|'Name'>('Bewertung')
+  const [sort,setSort]=useState<'Bewertung'|'Name'|'Anzahl'|'Datum'>('Bewertung')
   const [sortDirection,setSortDirection]=useState<'asc'|'desc'>('desc')
-  const [countSort,setCountSort]=useState(false)
   const [unratedOnly,setUnratedOnly]=useState(false)
   const [editingDish,setEditingDish]=useState(false)
   const [editName,setEditName]=useState('')
@@ -434,7 +433,8 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
     .sort((a,b)=>{
       let comparison=0
       if(sort==='Name') comparison=a.name.localeCompare(b.name,'de')
-      else if(countSort) comparison=dishRatings(a.id).length-dishRatings(b.id).length
+      else if(sort==='Anzahl') comparison=dishRatings(a.id).length-dishRatings(b.id).length
+      else if(sort==='Datum') comparison=new Date(a.created_at).getTime()-new Date(b.created_at).getTime()
       else comparison=(average(a.id)??-1)-(average(b.id)??-1)
       if(comparison===0) comparison=a.name.localeCompare(b.name,'de')
       return sortDirection==='asc'?comparison:-comparison
@@ -442,9 +442,9 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
   const submitDish=async(e:FormEvent)=>{
     e.preventDefault();if(!supabase)return
     const user=(await supabase.auth.getUser()).data.user?.id
-    const {error}=await supabase.from('dishes').insert({name,description,created_by:user})
+    const {data,error}=await supabase.from('dishes').insert({name,description,created_by:user}).select('id').single()
     if(error)setError(formatError(error))
-    else{setCreating(false);setName('');setDescription('');await reload()}
+    else{setCreating(false);setName('');setDescription('');await reload();setSelected(data.id)}
   }
   const setRating=async(dishId:string,rating:number)=>{
     if(!supabase||!userId)return
@@ -461,17 +461,16 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
     e.preventDefault();if(!supabase||!current)return
     const {error}=await supabase.from('dishes').update({name:editName,description:editDescription}).eq('id',current.id)
     if(error)setError(formatError(error))
-    else{setEditingDish(false);await reload()}
+    else{setEditingDish(false);await reload();setSelected(current.id)}
   }
   return <section className="module">
     <div className="module-heading"><div><p className="page-kicker">Essen</p><h1>Gerichte</h1></div><button className="round-action" onClick={()=>setCreating(v=>!v)} aria-label="Gericht hinzufügen">＋</button></div>
     {creating&&<form className="composer soft-card" onSubmit={submitDish}><input placeholder="Gericht" value={name} onChange={e=>setName(e.target.value)} required/><textarea placeholder="Notiz" value={description} onChange={e=>setDescription(e.target.value)}/><button className="primary-button">Hinzufügen</button></form>}
-    <div className="food-toolbar">
-      <label><span>Sortieren</span><select value={countSort?'Anzahl':sort} onChange={e=>{const value=e.target.value;if(value==='Anzahl'){setCountSort(true);setSort('Bewertung')}else{setCountSort(false);setSort(value as 'Bewertung'|'Name')}}}><option>Bewertung</option><option>Name</option><option>Anzahl</option></select></label>
+    {!current&&<div className="food-toolbar">
+      <label><span>Sortieren</span><select value={sort} onChange={e=>setSort(e.target.value as 'Bewertung'|'Name'|'Anzahl'|'Datum')}><option>Bewertung</option><option>Name</option><option>Anzahl</option><option>Datum</option></select></label>
       <button className="sort-direction" onClick={()=>setSortDirection(d=>d==='asc'?'desc':'asc')} aria-label="Sortierreihenfolge umkehren">{sortDirection==='desc'?'↓':'↑'}</button>
-      <button onClick={()=>void reload()} aria-label="Bewertungen aktualisieren">↻</button>
       <label className="unrated-filter"><input type="checkbox" checked={unratedOnly} onChange={e=>setUnratedOnly(e.target.checked)} /><span>Noch nicht bewertet</span></label>
-    </div>
+    </div>}
     {current?<div className="dish-detail soft-card">
       <button className="back-button" onClick={()=>setSelected(null)}>‹ Übersicht</button><h2>{current.name}</h2>{current.description&&<p>{current.description}</p>}
       {member?.role==='admin'&&<div className="dish-admin-actions"><button onClick={()=>{setEditingDish(true);setEditName(current.name);setEditDescription(current.description??'')}}>Bearbeiten</button><button className="archive" onClick={()=>deleteDish(current)}>Löschen</button></div>}
@@ -482,8 +481,9 @@ function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes
     </div>:<div className="dish-list">{sorted.map(dish=>{
       const avg=average(dish.id),count=dishRatings(dish.id).length
       const ratingClass=avg===null?'none':avg>=4?'good':avg>=3?'medium':'poor'
+      const isNew=(Date.now()-new Date(dish.created_at).getTime())<=7*24*60*60*1000
       return <button className="dish-row" key={dish.id} onClick={()=>setSelected(dish.id)}>
-        <strong>{dish.name}</strong>
+        <span className="dish-name">{dish.name}{isNew&&<em className="new-badge">Neu</em>}</span>
         <span className={`dish-rating ${ratingClass}`}>{avg===null?<><b>–</b><small>Keine Bewertung</small></>:<><b>{avg.toFixed(1)} ★</b><small>{count} {count===1?'Bewertung':'Bewertungen'}</small></>}</span>
       </button>
     })}</div>}

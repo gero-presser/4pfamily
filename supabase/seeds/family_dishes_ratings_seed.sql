@@ -1,6 +1,6 @@
 -- Seed für die bestehende 4Pfamily-Speisenliste.
 -- Nicht destruktiv: vorhandene Gerichte werden nicht gelöscht.
--- 6er-Werte aus der Vorlage werden auf den in der App gültigen Maximalwert 5 normalisiert.
+-- Die 1-6-Vorlage wird per 6-alter Wert in die 0-5-Sterneskala invertiert.
 -- Leere Bewertungen werden nicht eingefügt.
 
 begin;
@@ -39,7 +39,7 @@ insert into seed_dishes(name,description,nick_rating,bob_rating,ivonne_rating,ge
   ('Salat mit Hähnchenbrust','',3,null,2,1),
   ('Sushi (Bestellung)','',1,2,1,2),
   ('Döner (Bestellung)','',2,1,1,2),
-  ('Süßkartoffeln (Ecken o.ä.)','',5,5,2,2),
+  ('Süßkartoffeln (Ecken o.ä.)','',6,6,2,2),
   ('Hähnchenboilie','',3,2,2,2),
   ('Gnochi','',1,2,2,3),
   ('Maultaschen','',2,3,1,3),
@@ -71,10 +71,10 @@ create temporary table seed_ratings (
 ) on commit drop;
 
 insert into seed_ratings(dish_name,member_name,rating)
-select name,'Nick',least(nick_rating,5) from seed_dishes where nick_rating is not null
-union all select name,'Bob',least(bob_rating,5) from seed_dishes where bob_rating is not null
-union all select name,'Ivonne',least(ivonne_rating,5) from seed_dishes where ivonne_rating is not null
-union all select name,'Gero',least(gero_rating,5) from seed_dishes where gero_rating is not null;
+select name,'Nick',6-nick_rating from seed_dishes where nick_rating is not null
+union all select name,'Bob',6-bob_rating from seed_dishes where bob_rating is not null
+union all select name,'Ivonne',6-ivonne_rating from seed_dishes where ivonne_rating is not null
+union all select name,'Gero',6-gero_rating from seed_dishes where gero_rating is not null;
 
 insert into public.dish_ratings(dish_id,user_id,rating,rated_at)
 select d.id,m.auth_user_id,r.rating,pg_catalog.now()
