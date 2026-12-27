@@ -8,11 +8,15 @@ import {
   supabaseConfigured
 } from './supabaseClient'
 import { validatePassword } from './password'
+import { WeatherCard } from './weather'
+import { averageRatings } from './food'
 
 type Member = { auth_user_id: string; name: string; role: 'admin' | 'reader'; active: boolean }
-type Area = 'overview' | 'walks' | 'todos' | 'wishes'
+type Area = 'overview' | 'walks' | 'todos' | 'wishes' | 'food'
 type Todo = { id: string; title: string; description: string; assignee: 'Nick'|'Bob'; due_date: string; status: 'open'|'done'|'archived' }
-type Wish = { id: string; category: 'Geschenk'|'Film'|'Ausflug'; wish: string; note: string; created_by: string; for_user_id?: string|null; archived_at: string|null }
+type Wish = { id: string; category: 'Geschenk'|'Film'|'Ausflug'|'Einkaufen'; wish: string; note: string; created_by: string; for_user_id?: string|null; archived_at: string|null }
+type Dish = { id:string; name:string; description:string|null; created_by:string; created_at:string }
+type DishRating = { dish_id:string; user_id:string; rating:number; rated_at:string }
 
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date())
 const dateMinus = (date: string, days: number) => {
@@ -44,6 +48,8 @@ export function App(){
   const [startDate,setStartDate]=useState<string|null>(null)
   const [todos,setTodos]=useState<Todo[]>([])
   const [wishes,setWishes]=useState<Wish[]>([])
+  const [dishes,setDishes]=useState<Dish[]>([])
+  const [dishRatings,setDishRatings]=useState<DishRating[]>([])
   const [refreshing,setRefreshing]=useState(false)
   const [actionFeedback,setActionFeedback]=useState('')
   const [online,setOnline]=useState(navigator.onLine)
@@ -89,6 +95,18 @@ export function App(){
     const {data,error:e}=await supabase.from('wishes').select('id,category,wish,note,created_by,for_user_id,archived_at').is('archived_at',null).order('created_at',{ascending:false})
     if(e)throw e
     setWishes((data??[]) as unknown as Wish[])
+  }
+
+  const loadFood=async()=>{
+    if(!supabase)return
+    const [dishResult,ratingResult]=await Promise.all([
+      supabase.from('dishes').select('id,name,description,created_by,created_at').order('name'),
+      supabase.from('dish_ratings').select('dish_id,user_id,rating,rated_at')
+    ])
+    if(dishResult.error)throw dishResult.error
+    if(ratingResult.error)throw ratingResult.error
+    setDishes((dishResult.data??[]) as Dish[])
+    setDishRatings((ratingResult.data??[]) as DishRating[])
   }
 
   useEffect(()=>{
@@ -150,6 +168,7 @@ export function App(){
         if(!membersResult.error) setMemberNames(Object.fromEntries((membersResult.data??[]).map(m=>[m.auth_user_id,m.name])))
         await loadData()
         await loadWishes()
+        await loadFood()
       }catch(x){setError(formatError(x))}
     })()
   },[loggedIn])
@@ -167,7 +186,7 @@ export function App(){
     setRefreshing(true)
     setActionFeedback('')
     try{
-      await Promise.all([loadData(),loadWishes()])
+      await Promise.all([loadData(),loadWishes(),loadFood()])
       setActionFeedback(navigator.onLine?'Aktualisiert':'Offline – letzte Daten angezeigt')
       setToast(navigator.onLine?'Daten aktualisiert':'Offline – letzte Daten angezeigt')
     }catch(x){
@@ -249,11 +268,13 @@ export function App(){
     {area==='walks'&&<WalkArea walks={walks} startDate={startDate} member={member} reload={loadData} setError={setError}/>}
     {area==='todos'&&<Todos todos={todos} member={member} reload={loadData} setError={setError}/>}
     {area==='wishes'&&<Wishes wishes={wishes} member={member} userId={userId} memberNames={memberNames} reload={loadWishes} setError={setError}/>}
+    {area==='food'&&<Food dishes={dishes} ratings={dishRatings} member={member} userId={userId} memberNames={memberNames} reload={loadFood} setError={setError}/>}
     <nav className="bottom-nav">
       <button className={area==='overview'?'active':''} onClick={goOverview} aria-label="Übersicht">⌂<span>Übersicht</span></button>
       <button className={area==='walks'?'active':''} onClick={()=>setArea('walks')} aria-label="Hunderunde">🐾<span>Hunderunde</span></button>
       <button className={area==='todos'?'active':''} onClick={()=>setArea('todos')} aria-label="To Do">✓<span>To Do</span></button>
       <button className={area==='wishes'?'active':''} onClick={()=>setArea('wishes')} aria-label="Wünsche">★<span>Wünsche</span></button>
+      <button className={area==='food'?'active':''} onClick={()=>setArea('food')} aria-label="Essen">🍽<span>Essen</span></button>
     </nav>
   </main>
 }
@@ -272,6 +293,7 @@ function Overview({setArea,walks,startDate,todos,wishes,member}:{setArea:(a:Area
     <button className="area-card" onClick={()=>setArea('walks')}><span aria-hidden="true">🐾</span><strong>Hunderunde</strong><small>Wer ist dran?</small></button>
     <button className="area-card" onClick={()=>setArea('todos')}><span aria-hidden="true">✓</span><strong>To Do</strong><small>Aufgaben</small></button>
     <button className="area-card" onClick={()=>setArea('wishes')}><span aria-hidden="true">★</span><strong>Wünsche</strong><small>Familienliste</small></button>
+    <button className="area-card" onClick={()=>setArea('food')}><span aria-hidden="true">🍽</span><strong>Essen</strong><small>Gemeinsam bewerten</small></button>
   </div></section>
 }
 
@@ -300,6 +322,7 @@ function WalkArea({walks,startDate,member,reload,setError}:{walks:Walk[];startDa
   },[])
   return <div className="module">
     <p className="page-kicker">Hunderunde</p>
+    <WeatherCard />
     <section className="hero"><p className="eyebrow">Wer ist dran?</p><h1>{rec.result==='?'?'Gleichstand':`${rec.result} ist dran`}</h1><p>{rec.reason}</p></section>
     <section className="stats-card soft-card"><div className="stat-columns"><div><span className="color-dot nick"/><strong>{rec.nick}</strong><small>Nick</small></div><div><span className="color-dot bob"/><strong>{rec.bob}</strong><small>Bob</small></div></div><div className="split-bar"><span className="nick-bar" style={{width:`${percent}%`}}/><span className="bob-bar" style={{width:`${100-percent}%`}}/></div></section>
     {member?.role==='admin'&&<section className="today-card soft-card">
@@ -391,13 +414,73 @@ function Todos({todos,member,reload,setError}:{todos:Todo[];member:Member|null;r
   </section>
 }
 
+function Food({dishes,ratings,member,userId,memberNames,reload,setError}:{dishes:Dish[];ratings:DishRating[];member:Member|null;userId:string|null;memberNames:Record<string,string>;reload:()=>Promise<void>;setError:(s:string)=>void}){
+  const [selected,setSelected]=useState<string|null>(null)
+  const [creating,setCreating]=useState(false)
+  const [name,setName]=useState('')
+  const [description,setDescription]=useState('')
+  const [sort,setSort]=useState<'Bewertung'|'Name'>('Bewertung')
+  const [editingDish,setEditingDish]=useState(false)
+  const [editName,setEditName]=useState('')
+  const [editDescription,setEditDescription]=useState('')
+  const current=dishes.find(d=>d.id===selected)
+  const dishRatings=(dishId:string)=>ratings.filter(r=>r.dish_id===dishId)
+  const average=(dishId:string)=>averageRatings(dishRatings(dishId))
+  const sorted=[...dishes].sort((a,b)=>sort==='Name'?a.name.localeCompare(b.name,'de'):((average(b.id)??-1)-(average(a.id)??-1)||a.name.localeCompare(b.name,'de')))
+  const submitDish=async(e:FormEvent)=>{
+    e.preventDefault();if(!supabase)return
+    const user=(await supabase.auth.getUser()).data.user?.id
+    const {error}=await supabase.from('dishes').insert({name,description,created_by:user})
+    if(error)setError(formatError(error))
+    else{setCreating(false);setName('');setDescription('');await reload()}
+  }
+  const setRating=async(dishId:string,rating:number)=>{
+    if(!supabase||!userId)return
+    const {error}=await supabase.from('dish_ratings').upsert({dish_id:dishId,user_id:userId,rating,rated_at:new Date().toISOString()},{onConflict:'dish_id,user_id'})
+    if(error)setError(formatError(error))
+    else await reload()
+  }
+  const deleteDish=async(dish:Dish)=>{
+    if(!supabase||member?.role!=='admin'||!confirm(`${dish.name} löschen?`))return
+    const {error}=await supabase.from('dishes').delete().eq('id',dish.id)
+    if(error)setError(formatError(error));else{setSelected(null);await reload()}
+  }
+  const updateDish=async(e:FormEvent)=>{
+    e.preventDefault();if(!supabase||!current)return
+    const {error}=await supabase.from('dishes').update({name:editName,description:editDescription}).eq('id',current.id)
+    if(error)setError(formatError(error))
+    else{setEditingDish(false);await reload()}
+  }
+  return <section className="module">
+    <div className="module-heading"><div><p className="page-kicker">Essen</p><h1>Gerichte</h1></div><button className="round-action" onClick={()=>setCreating(v=>!v)} aria-label="Gericht hinzufügen">＋</button></div>
+    {creating&&<form className="composer soft-card" onSubmit={submitDish}><input placeholder="Gericht" value={name} onChange={e=>setName(e.target.value)} required/><textarea placeholder="Notiz" value={description} onChange={e=>setDescription(e.target.value)}/><button className="primary-button">Hinzufügen</button></form>}
+    <div className="food-toolbar"><button className={sort==='Bewertung'?'active':''} onClick={()=>setSort('Bewertung')}>Bewertung</button><button className={sort==='Name'?'active':''} onClick={()=>setSort('Name')}>Name</button><button onClick={()=>void reload()}>↻</button></div>
+    {current?<div className="dish-detail soft-card">
+      <button className="back-button" onClick={()=>setSelected(null)}>‹ Übersicht</button><h2>{current.name}</h2>{current.description&&<p>{current.description}</p>}
+      {member?.role==='admin'&&<div className="dish-admin-actions"><button onClick={()=>{setEditingDish(true);setEditName(current.name);setEditDescription(current.description??'')}}>Bearbeiten</button><button className="archive" onClick={()=>deleteDish(current)}>Löschen</button></div>}
+      {editingDish&&<form className="composer" onSubmit={updateDish}><input value={editName} onChange={e=>setEditName(e.target.value)} required/><textarea value={editDescription} onChange={e=>setEditDescription(e.target.value)}/><button className="primary-button">Aktualisieren</button></form>}
+      <DishSummary ratings={dishRatings(current.id)} />
+      <div className="individual-ratings">{Object.entries(memberNames).map(([id,name])=>{const found=dishRatings(current.id).find(r=>r.user_id===id);return <div key={id}><span>{name}</span><strong>{found?`${found.rating}/5`:'–'}</strong></div>})}</div>
+      <h3>Meine Bewertung</h3><div className="star-picker">{[0,1,2,3,4,5].map(r=><button key={r} className={dishRatings(current.id).find(x=>x.user_id===userId)?.rating===r?'active':''} onClick={()=>setRating(current.id,r)} aria-label={r===0?'0 Sterne':`${r} Sterne`}>{r===0?'0':'★'.repeat(r)}</button>)}</div>
+    </div>:<div className="dish-grid">{sorted.map(dish=>{
+      const avg=average(dish.id),count=dishRatings(dish.id).length
+      return <button className="dish-card" key={dish.id} onClick={()=>setSelected(dish.id)}><span className="dish-symbol">🍽</span><strong>{dish.name}</strong>{avg===null?<small>Noch keine Bewertungen</small>:<small>{avg.toFixed(1)} ★ · {count} {count===1?'Bewertung':'Bewertungen'}</small>}</button>
+    })}</div>}
+  </section>
+}
+
+function DishSummary({ratings}:{ratings:DishRating[]}){
+  const avg=averageRatings(ratings)
+  return <div className="dish-summary">{avg===null?'Noch keine Bewertungen':<><strong>{avg.toFixed(1)} ★</strong><small>aus {ratings.length} Bewertungen</small></>}</div>
+}
+
 function Wishes({wishes,member,userId,memberNames,reload,setError}:{wishes:Wish[];member:Member|null;userId:string|null;memberNames:Record<string,string>;reload:()=>Promise<void>;setError:(s:string)=>void}){
-  const [open,setOpen]=useState(false),[category,setCategory]=useState<'Geschenk'|'Film'|'Ausflug'>('Geschenk'),[wish,setWish]=useState(''),[note,setNote]=useState(''),[filter,setFilter]=useState('Alle'),[fromFilter,setFromFilter]=useState('Alle')
+  const [open,setOpen]=useState(false),[category,setCategory]=useState<'Geschenk'|'Film'|'Ausflug'|'Einkaufen'>('Geschenk'),[wish,setWish]=useState(''),[note,setNote]=useState(''),[filter,setFilter]=useState('Alle'),[fromFilter,setFromFilter]=useState('Alle')
   const [forUserId,setForUserId]=useState('')
   const [search,setSearch]=useState('')
   const [editingWishId,setEditingWishId]=useState<string|null>(null)
-  useEffect(()=>{if(open&&!editingWishId)setCategory(filter==='Alle'?'Geschenk':filter as 'Geschenk'|'Film'|'Ausflug')},[open,filter,editingWishId])
-  const icons={Geschenk:'🎁',Film:'🎬',Ausflug:'🧭'}
+  useEffect(()=>{if(open&&!editingWishId)setCategory(filter==='Alle'?'Geschenk':filter as 'Geschenk'|'Film'|'Ausflug'|'Einkaufen')},[open,filter,editingWishId])
+  const icons={Geschenk:'🎁',Film:'🎬',Ausflug:'🧭',Einkaufen:'🛒'}
   const create=async(e:FormEvent)=>{
     e.preventDefault();if(!supabase)return
     const user=(await supabase.auth.getUser()).data.user?.id
@@ -431,14 +514,14 @@ function Wishes({wishes,member,userId,memberNames,reload,setError}:{wishes:Wish[
   }
   const visible=wishes.filter(w=>(filter==='Alle'||w.category===filter)&&(fromFilter==='Alle'||memberNames[w.created_by]===fromFilter)&&`${w.wish} ${w.note} ${w.category}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()))
   return <section className="module"><div className="module-heading"><div><p className="page-kicker">Wünsche</p><h1>Wünsche</h1></div><button className="round-action" onClick={()=>{if(open)closeWishForm();else{setEditingWishId(null);setOpen(true)}}} aria-label="Wunsch hinzufügen">＋</button></div>
-    <div className="category-filter">{['Alle','Geschenk','Film','Ausflug'].map(c=><button key={c} className={filter===c?'active':''} onClick={()=>setFilter(c)}>{c==='Alle'?'Alle':icons[c as keyof typeof icons]}<span>{c}</span></button>)}</div>
+    <div className="category-filter">{['Alle','Geschenk','Film','Ausflug','Einkaufen'].map(c=><button key={c} className={filter===c?'active':''} onClick={()=>setFilter(c)}>{c==='Alle'?'Alle':icons[c as keyof typeof icons]}<span>{c}</span></button>)}</div>
     <label className="from-filter">Von <select value={fromFilter} onChange={e=>setFromFilter(e.target.value)}><option>Alle</option>{Object.values(memberNames).map(name=><option key={name}>{name}</option>)}</select>{fromFilter!=='Alle'&&<button type="button" onClick={()=>setFromFilter('Alle')}>Zurücksetzen</button>}</label>
     <label className="module-search"><span aria-hidden="true">⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Wünsche suchen"/>{search&&<button type="button" onClick={()=>setSearch('')} aria-label="Suche löschen">×</button>}</label>
     {open&&<form className="composer soft-card" onSubmit={create}>
       {member?.role==='admin'
         ? <label>Für<select value={forUserId} onChange={e=>setForUserId(e.target.value)} required><option value="">Bitte wählen</option>{Object.entries(memberNames).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
         : <label>Für<input value={userId ? memberNames[userId] ?? '' : ''} readOnly /></label>}
-      <select aria-label="Kategorie" value={category} onChange={e=>setCategory(e.target.value as typeof category)}><option>Geschenk</option><option>Film</option><option>Ausflug</option></select>
+      <select aria-label="Kategorie" value={category} onChange={e=>setCategory(e.target.value as typeof category)}><option>Geschenk</option><option>Film</option><option>Ausflug</option><option>Einkaufen</option></select>
       <input placeholder="Wunsch" value={wish} onChange={e=>setWish(e.target.value)} required/>
       <textarea placeholder="Hinweis" value={note} onChange={e=>setNote(e.target.value)}/>
       <button className="primary-button" disabled={member?.role==='admin'&&!forUserId}>{editingWishId?'Aktualisieren':'Hinzufügen'}</button>
