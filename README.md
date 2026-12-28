@@ -101,7 +101,8 @@ OpenAI-Fehlern protokollieren beide Functions nur den HTTP-Status und einen
 zugelassenen Fehlercode, keine Schlüssel, Rohantworten oder Inhalte.
 Ein Datenbankbesitzer kann mit `request_manual_food_preview()` einen
 Essenstipp-Probelauf auslösen, ohne den heutigen Vorschlag zu ändern. Die
-Vorschau zählt zum selben manuellen Budget und steht nur in der HTTP-Antwort.
+Vorschau zählt zum selben manuellen Budget und wird ausschließlich im
+zugriffsbeschränkten Diagnoseeintrag gespeichert.
 
 ## Supabase
 

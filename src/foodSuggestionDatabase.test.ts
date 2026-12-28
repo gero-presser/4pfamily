@@ -92,9 +92,13 @@ describe('Essenstipp-Datenbank in isoliertem PostgreSQL', () => {
           news_run_id uuid references public.good_news_runs(id), http_request_id bigint,
           unique (target, berlin_date, attempt)
         );
+        alter table public.ai_manual_requests enable row level security;
+        revoke all on public.ai_manual_requests from public, anon, authenticated, service_role;
       `)
       const preview = await readFile(new URL('../supabase/migrations/20261228090328_manual_food_preview.sql', import.meta.url), 'utf8')
       await db.exec(preview.replaceAll("timestamptz '2027-01-01 00:00:00 Europe/Berlin'", "timestamptz '9999-01-01 00:00:00+00'"))
+      const privatePreview = await readFile(new URL('../supabase/migrations/20261228091732_private_food_preview.sql', import.meta.url), 'utf8')
+      await db.exec(privatePreview.replaceAll("timestamptz '2027-01-01 00:00:00 Europe/Berlin'", "timestamptz '9999-01-01 00:00:00+00'"))
     }, 30000)
 
     afterAll(async () => { await db?.close() })
@@ -102,6 +106,7 @@ describe('Essenstipp-Datenbank in isoliertem PostgreSQL', () => {
     it('beschränkt die Vorschau auf einmalig verwendbare Server-Tickets', async () => {
       await db.exec('set role authenticated')
       await expect(db.query('select public.request_manual_food_preview()')).rejects.toThrow()
+      await expect(db.query('select preview_result from public.ai_manual_requests')).rejects.toThrow()
       await db.exec('reset role')
       const result = await db.query<{ id: string }>('select public.request_manual_food_preview() as id')
       const id = result.rows[0].id
@@ -109,7 +114,11 @@ describe('Essenstipp-Datenbank in isoliertem PostgreSQL', () => {
       expect((await db.query<{ result: unknown }>('select public.claim_manual_ai_run($1, $2) as result', [id, 'food'])).rows[0].result).toBeNull()
       expect((await db.query<{ result: boolean }>('select public.claim_manual_food_preview($1) as result', [id])).rows[0].result).toBe(true)
       expect((await db.query<{ result: boolean }>('select public.claim_manual_food_preview($1) as result', [id])).rows[0].result).toBe(false)
+      expect((await db.query<{ result: boolean }>('select public.complete_manual_food_preview($1, $2, $3) as result', [id, 'Testgericht', 'Testbegründung'])).rows[0].result).toBe(true)
+      expect((await db.query<{ result: boolean }>('select public.complete_manual_food_preview($1, $2, $3) as result', [id, 'Anders', 'Testbegründung'])).rows[0].result).toBe(false)
       await db.exec('reset role')
+      expect((await db.query<{ preview_result: unknown }>('select preview_result from public.ai_manual_requests where id = $1', [id])).rows[0].preview_result)
+        .toEqual({ name: 'Testgericht', reason: 'Testbegründung' })
     })
 
     it('zählt Vorschauen zum gemeinsamen manuellen Essenstipp-Budget', async () => {

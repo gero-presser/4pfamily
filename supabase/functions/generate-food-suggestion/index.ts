@@ -90,7 +90,13 @@ Deno.serve(async (req)=>{
   if(existsError)return new Response('Gerichte nicht verfügbar',{status:503,headers:corsHeaders})
   if(exists)return new Response('Vorgeschlagenes Gericht existiert bereits',{status:409,headers:corsHeaders})
 
-  if(preview)return new Response(JSON.stringify({created:false,preview:result}),{headers:{...corsHeaders,'Content-Type':'application/json'}})
+  if(preview){
+    const {data:saved,error:saveError}=await supabase.rpc('complete_manual_food_preview',{
+      p_id:manualId,p_name:result.name,p_reason:result.reason
+    })
+    if(saveError||!saved)return new Response('Vorschau konnte nicht gespeichert werden',{status:503,headers:corsHeaders})
+    return new Response(JSON.stringify({created:false,preview_saved:true}),{headers:{...corsHeaders,'Content-Type':'application/json'}})
+  }
   const {error}=await supabase.from('food_suggestions').insert({suggestion_date:berlinDate,dish_name:result.name,reason:result.reason})
   if(error)return new Response('Vorschlag konnte nicht gespeichert werden',{status:500,headers:corsHeaders})
   return new Response(JSON.stringify({created:true}),{headers:{...corsHeaders,'Content-Type':'application/json'}})
