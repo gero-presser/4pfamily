@@ -14,7 +14,9 @@ import { GoodNewsCard } from './GoodNewsCard'
 
 type Member = { auth_user_id: string; name: string; role: 'admin' | 'reader'; active: boolean }
 type Area = 'overview' | 'walks' | 'todos' | 'wishes' | 'food'
-type Todo = { id: string; title: string; description: string; assignee: 'Nick'|'Bob'; due_date: string; status: 'open'|'done'|'archived' }
+const todoAssignees = ['Gero', 'Ivonne', 'Nick', 'Bob'] as const
+type TodoAssignee = typeof todoAssignees[number]
+type Todo = { id: string; title: string; description: string; assignee: TodoAssignee; due_date: string; status: 'open'|'done'|'archived' }
 type Wish = { id: string; category: 'Geschenk'|'Film'|'Ausflug'|'Einkaufen'; wish: string; note: string; created_by: string; for_user_id?: string|null; archived_at: string|null }
 type Dish = { id:string; name:string; description:string|null; created_by:string; created_at:string }
 type DishRating = { dish_id:string; user_id:string; rating:number; rated_at:string }
@@ -368,7 +370,7 @@ function ParticipationMark({participation}:{participation:Participation}){return
 
 function Todos({todos,member,reload,setError}:{todos:Todo[];member:Member|null;reload:()=>Promise<void>;setError:(s:string)=>void}){
   const [open,setOpen]=useState(false)
-  const [title,setTitle]=useState(''),[description,setDescription]=useState(''),[assignee,setAssignee]=useState<''|'Nick'|'Bob'>(''),[due,setDue]=useState(today())
+  const [title,setTitle]=useState(''),[description,setDescription]=useState(''),[assignee,setAssignee]=useState<''|TodoAssignee>(''),[due,setDue]=useState(today())
   const [search,setSearch]=useState('')
   const [editingTodoId,setEditingTodoId]=useState<string|null>(null)
   const create=async(e:FormEvent)=>{
@@ -416,7 +418,7 @@ function Todos({todos,member,reload,setError}:{todos:Todo[];member:Member|null;r
   }
   const groups=['Überfällig','Heute','Morgen','Diese Woche','Später'].map(label=>({label,todos:activeSearchTodos.filter(todo=>dueLabel(todo.due_date)===label)})).filter(group=>group.todos.length)
   return <section className="module"><div className="module-heading"><div><p className="page-kicker">To Do</p><h1>To Do</h1></div>{member?.role==='admin'&&<button className="round-action" onClick={()=>{if(open)closeTodoForm();else{setEditingTodoId(null);setOpen(true)}}} aria-label="To Do hinzufügen">＋</button>}</div>
-    {open&&<form className="composer soft-card" onSubmit={create}><input placeholder="To Do" value={title} onChange={e=>setTitle(e.target.value)} required/><textarea placeholder="Beschreibung" value={description} onChange={e=>setDescription(e.target.value)}/><div className="form-row"><label>Für<select aria-label="Für" value={assignee} onChange={e=>setAssignee(e.target.value as ''|'Nick'|'Bob')} required><option value="">Bitte wählen</option><option>Nick</option><option>Bob</option></select></label><label>Bis<input type="date" value={due} onChange={e=>setDue(e.target.value)} required/></label></div><button className="primary-button" disabled={!assignee}>{editingTodoId?'Aktualisieren':'Hinzufügen'}</button>{editingTodoId&&<button type="button" className="secondary-button" onClick={closeTodoForm}>Abbrechen</button>}</form>}
+    {open&&<form className="composer soft-card" onSubmit={create}><input placeholder="To Do" value={title} onChange={e=>setTitle(e.target.value)} required/><textarea placeholder="Beschreibung" value={description} onChange={e=>setDescription(e.target.value)}/><div className="form-row"><label>Für<select aria-label="Für" value={assignee} onChange={e=>setAssignee(todoAssignees.find(name=>name===e.target.value)??'')} required><option value="">Bitte wählen</option>{todoAssignees.map(name=><option key={name} value={name}>{name}</option>)}</select></label><label>Bis<input type="date" value={due} onChange={e=>setDue(e.target.value)} required/></label></div><p className="todo-privacy-note">Kinder sehen nur ihre eigenen Aufgaben.</p><button className="primary-button" disabled={!assignee}>{editingTodoId?'Aktualisieren':'Hinzufügen'}</button>{editingTodoId&&<button type="button" className="secondary-button" onClick={closeTodoForm}>Abbrechen</button>}</form>}
     <label className="module-search"><span aria-hidden="true">⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="To Dos suchen"/>{search&&<button type="button" onClick={()=>setSearch('')} aria-label="Suche löschen">×</button>}</label>
     {member?.role!=='admin'&&openTodos.length===0
       ? <div className="todo-empty"><span aria-hidden="true">🎉</span><strong>Juhu!</strong><p>Alle offenen To Do erledigt.<br/>Nichts zu tun aktuell.</p></div>

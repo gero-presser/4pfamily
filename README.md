@@ -1,6 +1,6 @@
 # 4Pfamily
 
-Mobile-first PWA für die abendliche Hunderunde. Diese Implementierung enthält keine allgemeinen Aufgaben oder Aufgabenlogbücher.
+Mobile-first PWA für die Hunderunde und die Familienorganisation.
 
 ## Lokale Entwicklung
 
@@ -10,6 +10,13 @@ Mobile-first PWA für die abendliche Hunderunde. Diese Implementierung enthält 
 4. `npm run dev`
 
 Keine Secret-/Service-Role-Schlüssel oder privaten Keys in das Repository oder Browser-Build eintragen.
+
+## To Dos
+
+Gero und Ivonne können Aufgaben für alle vier Familienmitglieder anlegen und
+bearbeiten. Die Eltern sehen alle Aufgaben; Nick und Bob sehen und bearbeiten
+nur den Status ihrer jeweils eigenen Aufgaben. Die Leserechte werden auch in
+der Datenbank durch RLS durchgesetzt.
 
 ## Täglicher Essenstipp
 
