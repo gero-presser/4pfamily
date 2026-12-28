@@ -18,6 +18,29 @@ bearbeiten. Die Eltern sehen alle Aufgaben; Nick und Bob sehen und bearbeiten
 nur den Status ihrer jeweils eigenen Aufgaben. Die Leserechte werden auch in
 der Datenbank durch RLS durchgesetzt.
 
+## Besondere Termine
+
+Auf der Übersicht erscheint jeweils ein Hinweis; Familienereignisse haben
+Vorrang und erscheinen höchstens zehn Tage vorher, NRW-Ferienanfänge fünf und
+allgemeine Anlässe drei Tage vorher. Ausblendungen gelten für das jeweilige
+Mitglied und den einzelnen Termin, auch auf anderen Geräten. Jahreswechsel,
+Sommerzeit und Ostersonntag werden anhand des Berliner Datums berücksichtigt.
+Geburtstage und Hochzeitstag werden ohne Geburtsjahre ausschließlich in der
+privaten Datenbank gepflegt und nicht ins Repository übernommen.
+
+Die Edge Function `calendar-nrw` liest Feiertage und Ferienanfänge von der
+[OpenHolidays API](https://www.openholidaysapi.org/), deren Daten unter der
+[ODbL](https://opendatacommons.org/licenses/odbl/1-0/) stehen. Sie sendet keine
+Familien- oder Nutzerdaten an die Kalenderquelle. Bewegliche schulindividuelle
+Ferientage sind nicht enthalten. Die serverseitige Kalenderkopie wird höchstens
+einmal täglich aktualisiert; bei Fehlern werden vorhandene ältere Daten
+gekennzeichnet oder die fehlende Verfügbarkeit angezeigt. Wiederholte
+Aktualisierungsversuche sind auf einen Versuch je zehn Minuten begrenzt.
+Die Function benötigt ausschließlich die von Supabase bereitgestellten
+serverseitigen Schlüssel und prüft Anmeldung und aktive Mitgliedschaft.
+Schema und Function zunächst in einem separaten Testprojekt prüfen; vor einer
+produktiven Migration ein aktuelles Backup sicherstellen.
+
 ## Täglicher Essenstipp
 
 Der Essenstipp wird ausschließlich durch die Edge Function um 06:00 Uhr deutscher Zeit

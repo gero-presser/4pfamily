@@ -11,6 +11,7 @@ import { validatePassword } from './password'
 import { WeatherCard } from './weather'
 import { averageRatings } from './food'
 import { GoodNewsCard } from './GoodNewsCard'
+import { OccasionNotice } from './OccasionNotice'
 
 type Member = { auth_user_id: string; name: string; role: 'admin' | 'reader'; active: boolean }
 type Area = 'overview' | 'walks' | 'todos' | 'wishes' | 'food'
@@ -304,6 +305,7 @@ function Overview({setArea,walks,startDate,todos,wishes,dishes,member,userId,new
   const openTodos=todos.filter(todo=>todo.status==='open'&&(member?.role==='admin'||todo.assignee===member?.name))
   const activeWishes=wishes.filter(wish=>!wish.archived_at)
   return <section className="overview"><p className="page-kicker">Übersicht</p><h1>Was steht an?</h1>
+    <OccasionNotice key={userId ?? 'no-user'} userId={userId} name={member?.name ?? ''} refreshToken={newsRefreshToken} online={online}/>
     <div className="area-grid">
     <button className="area-card" onClick={()=>setArea('walks')}><span aria-hidden="true">🐾</span><div className="area-card-copy"><strong>Hunderunde</strong><small>{rec.result==='?'?'Gleichstand':'Wer ist dran?'}</small></div><b className="area-status">{rec.result==='?'?'–':`${rec.result} dran`}</b></button>
     <button className="area-card" onClick={()=>setArea('todos')}><span aria-hidden="true">✓</span><div className="area-card-copy"><strong>To Do</strong><small>Aufgaben</small></div><b className="area-status">{openTodos.length} offen</b></button>
