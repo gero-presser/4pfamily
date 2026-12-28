@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { foodContext, validSuggestion } from './helpers.ts'
+import { foodContext, openAiErrorCode, validSuggestion } from './helpers.ts'
 
 const corsHeaders={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type'}
 
@@ -67,7 +67,10 @@ Deno.serve(async (req)=>{
         ]
       })
     })
-    if(!openAiResponse.ok)return new Response('OpenAI Fehler',{status:502,headers:corsHeaders})
+    if(!openAiResponse.ok){
+      console.error('Essenstipp: OpenAI HTTP-Status',openAiResponse.status,'Fehlercode',await openAiErrorCode(openAiResponse))
+      return new Response('OpenAI Fehler',{status:502,headers:corsHeaders})
+    }
     openAi=await openAiResponse.json()
   }catch{
     return new Response('OpenAI nicht erreichbar',{status:503,headers:corsHeaders})

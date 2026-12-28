@@ -82,15 +82,18 @@ Für die Fehlersuche kann ausschließlich der Datenbankbesitzer gezielt
 `request_manual_ai_run('food')` oder `request_manual_ai_run('news')` aufrufen.
 Die Anfrage nutzt serverseitige Vault-Einträge und ein einmalig verwendbares,
 fünf Minuten gültiges Ticket. Sie ist nicht für App-Benutzer freigegeben.
-Je Funktion sind höchstens drei manuelle Anfragen pro Berliner Kalendertag
-zulässig. Der Zugang endet automatisch am 5. Januar 2027 um 00:00 Uhr
-Berliner Zeit; die Diagnoseeinrichtung muss anschließend entfernt werden.
+Je Funktion sind insgesamt höchstens 100 manuelle Anfragen zulässig,
+einschließlich bereits erfolgter Anfragen. Der Zugang endet automatisch am
+1. Januar 2027 um 00:00 Uhr Berliner Zeit; die Diagnoseeinrichtung muss
+anschließend entfernt werden.
 
 Manuelle Läufe können echte KI-Kosten und sichtbare Änderungen auslösen. Ein
 vorhandener Essenstipp wird nicht ersetzt. Reguläre Zeitfenster und
 Versuchssperren bleiben unberührt. In `ai_manual_requests` lässt sich die
 HTTP-Anfrage und bei Good News der zugehörige Eintrag in `good_news_runs`
-nachschlagen; die HTTP-Antwort muss zusätzlich kontrolliert werden.
+nachschlagen; die HTTP-Antwort muss zusätzlich kontrolliert werden. Bei
+OpenAI-Fehlern protokollieren beide Functions nur den HTTP-Status und einen
+zugelassenen Fehlercode, keine Schlüssel, Rohantworten oder Inhalte.
 
 ## Supabase
 
