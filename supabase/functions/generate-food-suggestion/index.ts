@@ -19,11 +19,24 @@ Deno.serve(async (req)=>{
   const supabase=createClient(supabaseUrl,serviceRoleKey,{auth:{persistSession:false}})
   const berlinParts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date())
   const berlinValue=(type:string)=>berlinParts.find(p=>p.type===type)?.value
-  if(berlinValue('hour') !== '06') return new Response(JSON.stringify({created:false,reason:'Nicht Berlin 06:00'}),{headers:{...corsHeaders,'Content-Type':'application/json'}})
   const berlinDate=`${berlinValue('year')}-${berlinValue('month')}-${berlinValue('day')}`
-  const {data:reserved,error:reserveError}=await supabase.rpc('reserve_food_suggestion_generation')
-  if(reserveError)return new Response('Generierung nicht verfügbar',{status:503,headers:corsHeaders})
-  if(!reserved)return new Response(JSON.stringify({created:false,reason:'Bereits versucht'}),{headers:{...corsHeaders,'Content-Type':'application/json'}})
+  const manualId=req.headers.get('x-4pfamily-manual-run')
+  if(manualId!==null){
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(manualId)){
+      return new Response('Ungültige Diagnoseanfrage',{status:403,headers:corsHeaders})
+    }
+    const {data:claim,error:claimError}=await supabase.rpc('claim_manual_ai_run',{p_id:manualId,p_target:'food'})
+    if(claimError)return new Response('Diagnose nicht verfügbar',{status:503,headers:corsHeaders})
+    if(!claim)return new Response('Diagnoseanfrage nicht verfügbar',{status:403,headers:corsHeaders})
+    const {data:existing,error:existingError}=await supabase.from('food_suggestions').select('id').eq('suggestion_date',berlinDate).maybeSingle()
+    if(existingError)return new Response('Essenstipp nicht verfügbar',{status:503,headers:corsHeaders})
+    if(existing)return new Response(JSON.stringify({created:false,reason:'Für heute existiert bereits ein Essenstipp'}),{headers:{...corsHeaders,'Content-Type':'application/json'}})
+  }else{
+    if(berlinValue('hour') !== '06') return new Response(JSON.stringify({created:false,reason:'Nicht Berlin 06:00'}),{headers:{...corsHeaders,'Content-Type':'application/json'}})
+    const {data:reserved,error:reserveError}=await supabase.rpc('reserve_food_suggestion_generation')
+    if(reserveError)return new Response('Generierung nicht verfügbar',{status:503,headers:corsHeaders})
+    if(!reserved)return new Response(JSON.stringify({created:false,reason:'Bereits versucht'}),{headers:{...corsHeaders,'Content-Type':'application/json'}})
+  }
 
   const [dishResult,recentResult]=await Promise.all([
     supabase.rpc('food_suggestion_rating_context'),

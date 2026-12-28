@@ -139,13 +139,27 @@ Deno.serve(async request => {
   }
 
   const db = createClient(url, serviceKey, { auth: { persistSession: false } })
-  const reservation = await db.rpc('reserve_good_news_run')
+  const manualId = request.headers.get('x-4pfamily-manual-run')
+  if (manualId !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(manualId)) {
+    return response('Ungültige Diagnoseanfrage', 403)
+  }
+  const reservation = manualId === null
+    ? await db.rpc('reserve_good_news_run')
+    : await db.rpc('claim_manual_ai_run', { p_id: manualId, p_target: 'news' })
   if (reservation.error) {
     console.error('Good News: Reservierung fehlgeschlagen', reservation.error.code)
     return response('Vorübergehend nicht verfügbar', 503)
   }
-  if (!reservation.data) return response('Kein geplanter oder bereits verarbeiteter Lauf')
-  const runId: string = reservation.data
+  if (!reservation.data) {
+    return manualId === null
+      ? response('Kein geplanter oder bereits verarbeiteter Lauf')
+      : response('Diagnoseanfrage nicht verfügbar', 403)
+  }
+  const runId: unknown = manualId === null ? reservation.data : reservation.data.run_id
+  if (typeof runId !== 'string') {
+    console.error('Good News: Ungültige Reservierung')
+    return response('Vorübergehend nicht verfügbar', 503)
+  }
 
   try {
     await runGoodNews({
