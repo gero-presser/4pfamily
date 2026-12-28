@@ -17,6 +17,11 @@ Der Essenstipp wird ausschließlich durch die Edge Function um 06:00 Uhr deutsch
 erzeugt. Ein Datenbankeintrag begrenzt die Generierung auf einen Versuch pro Tag,
 auch wenn mehrere Aufrufe gleichzeitig eintreffen. Schlägt dieser Versuch fehl,
 bleibt die App nutzbar; ein neuer Versuch erfolgt erst am nächsten Tag.
+Für die Empfehlung werden bis zu zehn am besten und zehn am schlechtesten
+bewertete Speisen mit Durchschnitt und Anzahl der Bewertungen sowie höchstens
+30 frühere Vorschlagsnamen an OpenAI übermittelt. Unbewertete Gerichte werden
+nicht als positive oder negative Beispiele verwendet. Bei weniger als 20
+bewerteten Gerichten werden beide Gruppen ohne Überschneidungen aufgeteilt.
 
 Für den Cron-Job `pg_cron` und `pg_net` aktivieren. In Supabase Vault werden
 `4pfamily_supabase_url` und `4pfamily_cron_secret` benötigt. Letzteres muss dem
@@ -94,6 +99,9 @@ HTTP-Anfrage und bei Good News der zugehörige Eintrag in `good_news_runs`
 nachschlagen; die HTTP-Antwort muss zusätzlich kontrolliert werden. Bei
 OpenAI-Fehlern protokollieren beide Functions nur den HTTP-Status und einen
 zugelassenen Fehlercode, keine Schlüssel, Rohantworten oder Inhalte.
+Ein Datenbankbesitzer kann mit `request_manual_food_preview()` einen
+Essenstipp-Probelauf auslösen, ohne den heutigen Vorschlag zu ändern. Die
+Vorschau zählt zum selben manuellen Budget und steht nur in der HTTP-Antwort.
 
 ## Supabase
 

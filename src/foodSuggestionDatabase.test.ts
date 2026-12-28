@@ -43,8 +43,10 @@ describe('Essenstipp-Datenbank in isoliertem PostgreSQL', () => {
     `)
     const base = await readFile(new URL('../supabase/migrations/20260106000000_food_suggestions.sql', import.meta.url), 'utf8')
     const guard = await readFile(new URL('../supabase/migrations/20261227155938_food_suggestion_generation_guard.sql', import.meta.url), 'utf8')
+    const ranked = await readFile(new URL('../supabase/migrations/20261228090301_food_suggestion_ranked_examples.sql', import.meta.url), 'utf8')
     await db.exec(base)
     await db.exec(guard)
+    await db.exec(ranked)
   }, 30000)
 
   afterAll(async () => { await db?.close() })
@@ -62,6 +64,62 @@ describe('Essenstipp-Datenbank in isoliertem PostgreSQL', () => {
     ))
     expect(attempts.filter(result => result.rows[0].reserved)).toHaveLength(1)
     await db.exec('reset role')
+  })
+
+  describe('Manuelle Essenstipp-Vorschau', () => {
+    let db: PGlite
+
+    beforeAll(async () => {
+      db = new PGlite()
+      await db.exec(`
+        create role anon;
+        create role authenticated;
+        create role service_role;
+        create schema vault;
+        create table vault.decrypted_secrets(name text, decrypted_secret text);
+        insert into vault.decrypted_secrets values
+          ('4pfamily_supabase_url', 'https://example.invalid'),
+          ('4pfamily_cron_secret', 'synthetic');
+        create schema net;
+        create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds integer)
+        returns bigint language sql as $$ select 1::bigint $$;
+        create table public.good_news_runs (
+          id uuid primary key default gen_random_uuid(), berlin_date date, berlin_hour smallint, run_origin text
+        );
+        create table public.ai_manual_requests (
+          id uuid primary key default gen_random_uuid(), target text not null, berlin_date date not null,
+          attempt smallint not null, created_at timestamptz not null default now(), claimed_at timestamptz,
+          news_run_id uuid references public.good_news_runs(id), http_request_id bigint,
+          unique (target, berlin_date, attempt)
+        );
+      `)
+      const preview = await readFile(new URL('../supabase/migrations/20261228090328_manual_food_preview.sql', import.meta.url), 'utf8')
+      await db.exec(preview.replaceAll("timestamptz '2027-01-01 00:00:00 Europe/Berlin'", "timestamptz '9999-01-01 00:00:00+00'"))
+    }, 30000)
+
+    afterAll(async () => { await db?.close() })
+
+    it('beschränkt die Vorschau auf einmalig verwendbare Server-Tickets', async () => {
+      await db.exec('set role authenticated')
+      await expect(db.query('select public.request_manual_food_preview()')).rejects.toThrow()
+      await db.exec('reset role')
+      const result = await db.query<{ id: string }>('select public.request_manual_food_preview() as id')
+      const id = result.rows[0].id
+      await db.exec('set role service_role')
+      expect((await db.query<{ result: unknown }>('select public.claim_manual_ai_run($1, $2) as result', [id, 'food'])).rows[0].result).toBeNull()
+      expect((await db.query<{ result: boolean }>('select public.claim_manual_food_preview($1) as result', [id])).rows[0].result).toBe(true)
+      expect((await db.query<{ result: boolean }>('select public.claim_manual_food_preview($1) as result', [id])).rows[0].result).toBe(false)
+      await db.exec('reset role')
+    })
+
+    it('zählt Vorschauen zum gemeinsamen manuellen Essenstipp-Budget', async () => {
+      await db.exec(`
+        insert into public.ai_manual_requests(target, berlin_date, attempt, claimed_at)
+        select 'food', (now() at time zone 'Europe/Berlin')::date, g, now()
+        from generate_series(2, 100) g
+      `)
+      await expect(db.query('select public.request_manual_food_preview()')).rejects.toThrow('Gesamtlimit')
+    })
   })
 
   it('liefert korrekte Durchschnittswerte und prüft Namen über alle Gerichte', async () => {
@@ -108,5 +166,24 @@ describe('Essenstipp-Datenbank in isoliertem PostgreSQL', () => {
     expect((await db.query("select id from public.dishes where name = 'Pasta'")).rows).toHaveLength(1)
     await db.query('delete from public.dishes where id = $1', [acceptedId])
     expect((await db.query<{ accepted_dish_id: string | null }>(`select accepted_dish_id from public.food_suggestions where id = '${suggestion}'`)).rows[0].accepted_dish_id).toBeNull()
+  })
+
+  it('wählt die zehn besten und schlechtesten bewerteten Gerichte aus allen Gerichten', async () => {
+    await db.exec(`
+      insert into public.dishes(name, created_by)
+      select 'Gericht ' || g, '${member}' from generate_series(1, 150) g;
+      insert into public.dish_ratings(dish_id, user_id, rating)
+      select id, '${member}', (substring(name from '[0-9]+')::int % 6)::smallint
+      from public.dishes where name like 'Gericht %';
+      insert into public.dishes(name, created_by) values ('Unbewertet', '${member}');
+      set role service_role;
+    `)
+    const result = await db.query<{ name: string; average_rating: string }>('select * from public.food_suggestion_rating_context()')
+    expect(result.rows).toHaveLength(20)
+    expect(result.rows.slice(0, 10).every(row => Number(row.average_rating) === 5)).toBe(true)
+    expect(result.rows.slice(10).every(row => Number(row.average_rating) === 0)).toBe(true)
+    expect(new Set(result.rows.map(row => row.name)).size).toBe(20)
+    expect(result.rows.map(row => row.name)).not.toContain('Unbewertet')
+    await db.exec('reset role')
   })
 })

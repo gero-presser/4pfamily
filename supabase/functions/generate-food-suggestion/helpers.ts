@@ -1,4 +1,4 @@
-export type Dish = { name: string; average_rating: number | null; rating_count: number }
+export type Dish = { name: string; average_rating: number; rating_count: number }
 
 export async function openAiErrorCode(response: Response): Promise<string> {
   const allowed = ['invalid_api_key', 'insufficient_quota', 'rate_limit_exceeded', 'model_not_found', 'context_length_exceeded', 'invalid_request_error', 'authentication_error', 'permission_denied', 'server_error', 'billing_not_active', 'organization_deactivated']
@@ -34,8 +34,11 @@ export async function openAiErrorCode(response: Response): Promise<string> {
 }
 
 export function foodContext(dishes: Dish[], recent: string[]) {
+  const bestCount = Math.min(10, Math.ceil(dishes.length / 2))
+  const examples = dishes.slice(0, 20).map(({ name, average_rating, rating_count }) => ({ name, average_rating, rating_count }))
   return {
-    dishes: dishes.slice(0, 120).map(({ name, average_rating, rating_count }) => ({ name, average_rating, rating_count })),
+    positive_examples: examples.slice(0, bestCount),
+    negative_examples: examples.slice(bestCount),
     recent: recent.slice(0, 30)
   }
 }
