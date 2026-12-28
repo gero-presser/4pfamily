@@ -70,6 +70,8 @@ manipulierte Texte nicht vollständig technisch ausschließen.
 5. Testläufe, RLS, individuelle Ausblendung, Protokolle und die OpenAI-Nutzung
    prüfen. Der Cron meldet zunächst nur die HTTP-Einreihung; den Erfolg der
    Function separat in den Edge-Logs und `good_news_runs` kontrollieren.
+   OpenAI-Fehler werden nur mit HTTP-Status und einem zugelassenen Fehlercode
+   protokolliert, nicht mit Schlüsseln oder Nachrichteninhalten.
 6. **Produktion:** Erst nach vorhandenem aktuellem Backup und ausdrücklicher
    Freigabe Migration, Function und Cron in dieser Reihenfolge bereitstellen.
    Keine Datenbank-Resets oder destruktiven Migrationen ausführen.

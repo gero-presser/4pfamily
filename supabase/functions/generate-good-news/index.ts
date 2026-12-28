@@ -5,7 +5,7 @@ import { runGoodNews, type CurrentArticle, type NewsContext } from './runner.ts'
 const response = (body: string, status = 200) => new Response(body, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
 
 async function limitedText(result: Response, maxBytes: number): Promise<string> {
-  if (!result.ok || !result.body) throw new Error('Externer Dienst nicht verfügbar')
+  if (!result.body) throw new Error('Externer Dienst nicht verfügbar')
   const length = Number(result.headers.get('content-length'))
   if (Number.isFinite(length) && length > maxBytes) throw new Error('Antwort zu groß')
   const reader = result.body.getReader()
@@ -35,11 +35,12 @@ async function readFeed(source: Source): Promise<string> {
     redirect: 'error',
     signal: AbortSignal.timeout(10000)
   })
+  if (!result.ok) throw new Error('RSS-Quelle nicht verfügbar')
   return limitedText(result, 512 * 1024)
 }
 
 async function selectNews(key: string, candidates: Candidate[], current: CurrentArticle | null, previousTitles: string[]): Promise<unknown> {
-  const result = await fetch('https://api.openai.com/v1/chat/completions', {
+  const request: RequestInit = {
     method: 'POST',
     redirect: 'error',
     signal: AbortSignal.timeout(20000),
@@ -82,12 +83,47 @@ async function selectNews(key: string, candidates: Candidate[], current: Current
         }
       ]
     })
-  })
-  const payload: unknown = JSON.parse(await limitedText(result, 32 * 1024))
+  }
+  let result: Response
+  try {
+    result = await fetch('https://api.openai.com/v1/chat/completions', request)
+  } catch (error) {
+    console.error('Good News: OpenAI-Anfrage', error instanceof Error && error.name === 'TimeoutError' ? 'Zeitüberschreitung' : 'Netzwerkfehler')
+    throw new Error('OpenAI-Anfrage fehlgeschlagen')
+  }
+  if (!result.ok) {
+    let code = 'unbekannt'
+    try {
+      const body: unknown = JSON.parse(await limitedText(result, 32 * 1024))
+      if (body && typeof body === 'object' && 'error' in body && body.error && typeof body.error === 'object') {
+        const apiError = body.error
+        const allowed = ['invalid_api_key', 'insufficient_quota', 'rate_limit_exceeded', 'model_not_found', 'context_length_exceeded', 'invalid_request_error', 'authentication_error', 'permission_denied', 'server_error', 'billing_not_active', 'organization_deactivated']
+        const reported = 'code' in apiError && typeof apiError.code === 'string' ? apiError.code
+          : 'type' in apiError && typeof apiError.type === 'string' ? apiError.type : ''
+        if (allowed.includes(reported)) code = reported
+      }
+    } catch {
+      code = 'nicht_lesbar'
+    }
+    console.error('Good News: OpenAI HTTP-Status', result.status, 'Fehlercode', code)
+    throw new Error('OpenAI-Anfrage fehlgeschlagen')
+  }
+  let payload: unknown
+  try {
+    payload = JSON.parse(await limitedText(result, 32 * 1024))
+  } catch {
+    console.error('Good News: OpenAI-Antwort nicht lesbar oder ungültiges JSON')
+    throw new Error('Ungültige KI-Antwort')
+  }
   if (!payload || typeof payload !== 'object' || !('choices' in payload) || !Array.isArray(payload.choices)) throw new Error('Ungültige KI-Antwort')
   const message: unknown = payload.choices[0]?.message
   if (!message || typeof message !== 'object' || !('content' in message) || typeof message.content !== 'string') throw new Error('Ungültige KI-Antwort')
-  return JSON.parse(message.content)
+  try {
+    return JSON.parse(message.content)
+  } catch {
+    console.error('Good News: KI-Auswahl enthält ungültiges JSON')
+    throw new Error('Ungültige KI-Antwort')
+  }
 }
 
 Deno.serve(async request => {
@@ -144,7 +180,7 @@ Deno.serve(async request => {
     })
     return response('Prüfung abgeschlossen')
   } catch (error) {
-    const safeErrors = ['Keine RSS-Quelle verfügbar', 'Nachrichtenkontext nicht verfügbar', 'Kandidaten konnten nicht gespeichert werden', 'Kandidaten konnten nicht gelesen werden', 'Ungültige KI-Auswahl', 'Lauf konnte nicht abgeschlossen werden']
+    const safeErrors = ['Keine RSS-Quelle verfügbar', 'Nachrichtenkontext nicht verfügbar', 'Kandidaten konnten nicht gespeichert werden', 'Kandidaten konnten nicht gelesen werden', 'OpenAI-Anfrage fehlgeschlagen', 'Ungültige KI-Antwort', 'Ungültige KI-Auswahl', 'Lauf konnte nicht abgeschlossen werden']
     const reason = error instanceof Error && safeErrors.includes(error.message) ? error.message : 'Externer Dienst oder Antwort fehlerhaft'
     console.error('Good News: Lauf fehlgeschlagen', reason)
     return response('Prüfung fehlgeschlagen', 503)
