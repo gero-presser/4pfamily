@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
-import { berlinToday, occasionMessage, upcomingOccasion, type AnnualEvent, type CalendarEvent, type Dismissal } from './occasions'
+import { berlinToday, dismissalKey, upcomingOccasions, type AnnualEvent, type CalendarEvent, type Dismissal, type Occasion } from './occasions'
+import { OccasionCard } from './OccasionCard'
 
 type NoticeData = {
   owner: string
@@ -76,19 +77,20 @@ export function OccasionNotice({ userId, name, refreshToken, online }: {
   }, [userId, refreshToken, today])
 
   const ownData = data?.owner === userId ? data : null
-  const event = ownData && upcomingOccasion(ownData.annual, ownData.calendar, ownData.dismissals, today)
-  const dismiss = async () => {
-    if (!supabase || !event || !ownData || !userId || saving) return
+  const events = ownData ? upcomingOccasions(ownData.annual, ownData.calendar, ownData.dismissals, today) : []
+  const dismiss = async (event: Occasion) => {
+    if (!supabase || !ownData || !userId || saving) return
     setSaving(true)
     setNotice('')
     version.current++
+    const key = dismissalKey(event, today)
     try {
       const { error } = await supabase.from('special_event_dismissals').insert({
-        user_id: userId, event_key: event.key, event_date: event.date,
+        user_id: userId, event_key: key, event_date: event.date,
       })
       if (error && error.code !== '23505') throw error
       setData(previous => previous?.owner === userId ? {
-        ...previous, dismissals: [...previous.dismissals, { event_key: event.key, event_date: event.date }],
+        ...previous, dismissals: [...previous.dismissals, { event_key: key, event_date: event.date }],
       } : previous)
     } catch (error) {
       console.warn('Terminhinweise: Ausblenden fehlgeschlagen', error)
@@ -99,15 +101,9 @@ export function OccasionNotice({ userId, name, refreshToken, online }: {
   }
 
   const warning = notice || ownData?.warning || (!online && ownData ? 'Terminhinweise sind möglicherweise nicht aktuell.' : '')
-  if (!event && !warning) return null
-  return <aside className="occasion-notice" aria-label="Besondere Termine">
-    {event && <div className="occasion-row">
-      <p>{occasionMessage(event, name, today)}</p>
-      <button type="button" aria-label="Terminhinweis ausblenden" disabled={saving} onClick={() => void dismiss()}>×</button>
-    </div>}
-    {event && (event.kind === 'holiday' || event.kind === 'school') && <p className="occasion-credit">
-      Quelle: <a href="https://www.openholidaysapi.org/" target="_blank" rel="noopener noreferrer">OpenHolidays API</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>
-    </p>}
-    {warning && <p className="occasion-warning" role="status">{warning}</p>}
-  </aside>
+  if (!events.length && !warning) return null
+  return <div className="occasion-notices">
+    {events.map(event => <OccasionCard key={`${event.key}|${event.date}`} event={event} today={today} name={name} saving={saving} onDismiss={selected => void dismiss(selected)} />)}
+    {warning && <p className="occasion-notice occasion-warning" role="status">{warning}</p>}
+  </div>
 }

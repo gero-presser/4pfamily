@@ -54,9 +54,23 @@ export function easterSunday(year: number): string {
   return result
 }
 
-export function upcomingOccasion(
+export function dismissalKey(event: Occasion, today: string): string {
+  return event.date === today ? `${event.key}:today` : event.key
+}
+
+export function occasionCelebration(event: Occasion, today: string): 'christmas' | 'new-year' | 'birthday' | 'easter' | null {
+  if (event.date !== today) return null
+  const label = event.label.toLocaleLowerCase('de')
+  if (event.kind === 'family' && label.includes('geburtstag')) return 'birthday'
+  if (event.kind !== 'family' && label.includes('weihnacht')) return 'christmas'
+  if (label === 'silvester') return 'new-year'
+  if (label === 'ostern') return 'easter'
+  return null
+}
+
+export function upcomingOccasions(
   annual: AnnualEvent[], calendar: CalendarEvent[], dismissals: Dismissal[], today: string
-): Occasion | null {
+): Occasion[] {
   const year = Number(today.slice(0, 4))
   const candidates: Occasion[] = []
   for (const event of annual) {
@@ -71,16 +85,18 @@ export function upcomingOccasion(
   }
   const hidden = new Set(dismissals.map(item => `${item.event_key}|${item.event_date}`))
   const currentDay = Date.parse(`${today}T00:00:00Z`)
-  return candidates.filter(event => {
+  const visible = candidates.filter(event => {
     const days = (Date.parse(`${event.date}T00:00:00Z`) - currentDay) / 86400000
-    return Number.isInteger(days) && days >= 0 && days <= event.leadDays && !hidden.has(`${event.key}|${event.date}`)
+    return Number.isInteger(days) && days >= 0 && days <= event.leadDays && !hidden.has(`${dismissalKey(event, today)}|${event.date}`)
   }).sort((a, b) => Number(b.kind === 'family') - Number(a.kind === 'family')
-    || a.date.localeCompare(b.date) || a.label.localeCompare(b.label, 'de') || a.key.localeCompare(b.key))[0] ?? null
+    || a.date.localeCompare(b.date) || a.label.localeCompare(b.label, 'de') || a.key.localeCompare(b.key))
+  const happeningToday = visible.filter(event => event.date === today)
+  return happeningToday.length ? happeningToday : visible.slice(0, 1)
 }
 
 export function occasionMessage(event: Occasion, name: string, today: string): string {
   const days = (Date.parse(`${event.date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000
-  if (days === 0) return `Hallo ${name}, heute ${event.kind === 'school' ? `beginnen die ${event.label}` : `ist ${event.label}`}!`
+  if (days === 0) return `Heute ${event.kind === 'school' ? `beginnen die ${event.label}` : `ist ${event.label}`}!`
   const target = event.kind === 'school' ? `zum Beginn der ${event.label}`
     : event.label === 'Hochzeitstag' ? 'zum Hochzeitstag' : event.label
   return `Hallo ${name}, noch ${days} ${days === 1 ? 'Tag' : 'Tage'} bis ${target}.`

@@ -20,11 +20,15 @@ der Datenbank durch RLS durchgesetzt.
 
 ## Besondere Termine
 
-Auf der Übersicht erscheint jeweils ein Hinweis; Familienereignisse haben
+Auf der Übersicht erscheint ein Hinweis; anstehende Familienereignisse haben
 Vorrang und erscheinen höchstens zehn Tage vorher, NRW-Ferienanfänge fünf und
-allgemeine Anlässe drei Tage vorher. Ausblendungen gelten für das jeweilige
-Mitglied und den einzelnen Termin, auch auf anderen Geräten. Jahreswechsel,
-Sommerzeit und Ostersonntag werden anhand des Berliner Datums berücksichtigt.
+allgemeine Anlässe drei Tage vorher. Am Tag selbst erscheinen alle heutigen
+Termine hervorgehoben, auch wenn sie zuvor ausgeblendet wurden. Ausblendungen
+gelten für das Mitglied und den einzelnen Termin, auch auf anderen Geräten;
+ein Ausblenden am Ereignistag gilt für diesen Tag. Für Weihnachten, Silvester,
+Geburtstage und Ostern erscheinen kurze, nicht blockierende Animationen. Bei
+aktivierter Einstellung für reduzierte Bewegung werden sie nicht angezeigt.
+Jahreswechsel, Sommerzeit und Ostersonntag werden anhand des Berliner Datums berücksichtigt.
 Geburtstage und Hochzeitstag werden ohne Geburtsjahre ausschließlich in der
 privaten Datenbank gepflegt und nicht ins Repository übernommen.
 

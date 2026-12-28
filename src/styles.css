@@ -76,13 +76,25 @@ button { cursor: pointer; }
 
 .overview { padding-top:18px; }
 .overview h1,.module-heading h1 { font-size:38px; letter-spacing:-.04em; margin:4px 0 22px; }
-.occasion-notice { margin:-8px 0 16px;padding:10px 12px;border:1px solid #e1e6f0;border-radius:14px;background:#f7f9fd;color:#303b59;font-size:13px; }
+.occasion-notices { display:grid;gap:8px;margin:-8px 0 16px; }
+.occasion-notice { margin:0;padding:10px 12px;border:1px solid #e1e6f0;border-radius:14px;background:#f7f9fd;color:#303b59;font-size:13px; }
+.occasion-notice-today { padding:14px 16px;border-color:#e4c15c;background:linear-gradient(135deg,#fffdf5,#fff2c8);box-shadow:0 8px 22px rgba(139,103,23,.12);color:#40330f;font-size:17px;font-weight:800; }
+.occasion-badge { display:inline-block;margin-bottom:4px;color:#80600b;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase; }
 .occasion-row { display:flex;align-items:center;justify-content:space-between;gap:8px; }
 .occasion-row p { margin:0;line-height:1.4; }
 .occasion-row button { flex:none;width:36px;height:36px;border:0;border-radius:10px;background:transparent;color:#58637c;font-size:23px;cursor:pointer; }
 .occasion-credit,.occasion-warning { margin:4px 0 0;font-size:11px;line-height:1.4; }
 .occasion-credit a { color:#415b8c; }
 .occasion-warning { color:#865a16; }
+.occasion-celebration { position:fixed;inset:0;z-index:30;overflow:hidden;pointer-events:none;animation:celebration-visibility 4.5s ease-out both; }
+.occasion-celebration span { position:absolute;display:block;font-size:clamp(24px,6vw,36px);animation:celebration-float 4.2s ease-out both; }
+.occasion-celebration span:nth-child(1) { left:12%;top:24%; }
+.occasion-celebration span:nth-child(2) { right:15%;top:18%;animation-delay:.2s; }
+.occasion-celebration span:nth-child(3) { right:10%;top:45%;animation-delay:.4s; }
+.celebration-new-year span:first-child { top:58%;animation-name:celebration-rocket; }
+@keyframes celebration-visibility { 0%,100% { opacity:0; } 10%,75% { opacity:1; } }
+@keyframes celebration-float { 0% { opacity:0;transform:translateY(25px) rotate(-12deg) scale(.7); } 25% { opacity:1; } 100% { opacity:0;transform:translateY(-65px) rotate(15deg) scale(1.05); } }
+@keyframes celebration-rocket { 0% { opacity:0;transform:translate(-20px,60px) rotate(-15deg); } 15% { opacity:1; } 100% { opacity:0;transform:translate(55vw,-45vh) rotate(15deg); } }
 .dashboard-summary { display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px; }
 .dashboard-summary button { min-height:68px;border:1px solid #dde0e7;border-radius:16px;background:rgba(255,255,255,.92);box-shadow:0 8px 20px rgba(32,35,58,.08);display:grid;align-content:center;gap:3px;padding:8px;color:#20233a; }
 .dashboard-summary span { color:#777d94;font-size:10px; }
@@ -489,6 +501,7 @@ button,.bottom-nav button,.round-action,.refresh-global,.icon-button { min-heigh
 
 @media (prefers-reduced-motion:reduce) {
   * { scroll-behavior:auto !important; transition:none !important; }
+  .occasion-celebration { display:none; }
   .refresh-global.refreshing { animation:none; }
   .action-feedback { animation:none; }
 }
