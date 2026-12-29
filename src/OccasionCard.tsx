@@ -17,8 +17,5 @@ export function OccasionCard({ event, today, name, saving, onDismiss }: {
       <p>{occasionMessage(event, name, today)}</p>
       <button type="button" aria-label={`${event.label}: Terminhinweis ausblenden`} disabled={saving} onClick={() => onDismiss(event)}>×</button>
     </div>
-    {(event.kind === 'holiday' || event.kind === 'school') && <p className="occasion-credit">
-      Quelle: <a href="https://www.openholidaysapi.org/" target="_blank" rel="noopener noreferrer">OpenHolidays API</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>
-    </p>}
   </aside>
 }

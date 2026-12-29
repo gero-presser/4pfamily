@@ -9,11 +9,19 @@ export function GoodNewsCard({ userId, refreshToken, online }: { userId: string 
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
   const [now, setNow] = useState(Date.now())
+  const [pollToken, setPollToken] = useState(0)
   const version = useRef(0)
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60000)
-    return () => window.clearInterval(timer)
+    const poll = window.setInterval(() => setPollToken(value => value + 1), 15 * 60000)
+    const onVisible = () => { if (document.visibilityState === 'visible') setPollToken(value => value + 1) }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearInterval(timer)
+      window.clearInterval(poll)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [])
 
   useEffect(() => {
@@ -39,7 +47,7 @@ export function GoodNewsCard({ userId, refreshToken, online }: { userId: string 
       }
     })()
     return () => { version.current++ }
-  }, [userId, refreshToken])
+  }, [userId, refreshToken, pollToken])
 
   const dismiss = async () => {
     if (!supabase || !article || !userId || articleOwner !== userId || saving) return
