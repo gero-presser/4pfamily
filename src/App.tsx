@@ -13,6 +13,7 @@ import { averageRatings } from './food'
 import { GoodNewsCard } from './GoodNewsCard'
 import { OccasionNotice } from './OccasionNotice'
 import { SchoolModule } from './SchoolModule'
+import { berlinToday, countUpcomingSchoolEvents, formatSchoolCount } from './school'
 
 type Member = { auth_user_id: string; name: string; role: 'admin' | 'reader'; active: boolean }
 type Area = 'overview' | 'walks' | 'todos' | 'wishes' | 'food' | 'school'
@@ -58,6 +59,7 @@ export function App(){
   const [dishRatings,setDishRatings]=useState<DishRating[]>([])
   const [foodSuggestion,setFoodSuggestion]=useState<FoodSuggestion|null>(null)
   const [foodSuggestionNotice,setFoodSuggestionNotice]=useState('')
+  const [schoolCount,setSchoolCount]=useState(0)
   const [refreshing,setRefreshing]=useState(false)
   const [actionFeedback,setActionFeedback]=useState('')
   const [online,setOnline]=useState(navigator.onLine)
@@ -104,6 +106,11 @@ export function App(){
     const {data,error:e}=await supabase.from('wishes').select('id,category,wish,note,created_by,for_user_id,archived_at').is('archived_at',null).order('created_at',{ascending:false})
     if(e)throw e
     setWishes((data??[]) as unknown as Wish[])
+  }
+
+  const loadSchool=async()=>{
+    if(!supabase)return
+    try{setSchoolCount(await countUpcomingSchoolEvents(supabase,berlinToday()))}catch{setSchoolCount(0)}
   }
 
   const loadFood=async()=>{
@@ -208,7 +215,7 @@ export function App(){
     setNewsRefreshToken(value=>value+1)
     setActionFeedback('')
     try{
-      await Promise.all([loadData(),loadWishes(),loadFood()])
+      await Promise.all([loadData(),loadWishes(),loadFood(),loadSchool()])
       setActionFeedback(navigator.onLine?'Aktualisiert':'Offline – letzte Daten angezeigt')
       setToast(navigator.onLine?'Daten aktualisiert':'Offline – letzte Daten angezeigt')
     }catch(x){
@@ -286,12 +293,12 @@ export function App(){
     {!online&&<div className="offline-banner" role="status">Offline – letzte Daten werden angezeigt.</div>}
     {(actionFeedback||toast)&&<div className="action-feedback" role="status">{toast||actionFeedback}</div>}
     {error&&<p className="inline-error app-error">{error}</p>}
-    {area==='overview'&&<Overview setArea={setArea} walks={walks} startDate={startDate} todos={todos} wishes={wishes} dishes={dishes} member={member} userId={userId} newsRefreshToken={newsRefreshToken} online={online}/>}
+    {area==='overview'&&<Overview setArea={setArea} walks={walks} startDate={startDate} todos={todos} wishes={wishes} dishes={dishes} member={member} userId={userId} schoolCount={schoolCount} newsRefreshToken={newsRefreshToken} online={online}/>}
     {area==='walks'&&<WalkArea walks={walks} startDate={startDate} member={member} reload={loadData} setError={setError}/>}
     {area==='todos'&&<Todos todos={todos} member={member} reload={loadData} setError={setError}/>}
     {area==='wishes'&&<Wishes wishes={wishes} member={member} userId={userId} memberNames={memberNames} reload={loadWishes} setError={setError}/>}
     {area==='food'&&<Food dishes={dishes} ratings={dishRatings} suggestion={foodSuggestion} suggestionNotice={foodSuggestionNotice} member={member} userId={userId} memberNames={memberNames} reload={loadFood} setError={setError}/>}
-    {area==='school'&&<SchoolModule member={member} userId={userId} notify={setToast}/>}
+    {area==='school'&&<SchoolModule member={member} userId={userId} notify={setToast} onChanged={()=>void loadSchool()}/>}
     <nav className="bottom-nav">
       <button className={area==='overview'?'active':''} onClick={goOverview} aria-label="Übersicht">⌂<span>Übersicht</span></button>
       <button className={area==='walks'?'active':''} onClick={()=>setArea('walks')} aria-label="Hunderunde">🐾<span>Hunderunde</span></button>
@@ -303,7 +310,7 @@ export function App(){
   </main>
 }
 
-function Overview({setArea,walks,startDate,todos,wishes,dishes,member,userId,newsRefreshToken,online}:{setArea:(a:Area)=>void;walks:Walk[];startDate:string|null;todos:Todo[];wishes:Wish[];dishes:Dish[];member:Member|null;userId:string|null;newsRefreshToken:number;online:boolean}){
+function Overview({setArea,walks,startDate,todos,wishes,dishes,member,userId,schoolCount,newsRefreshToken,online}:{setArea:(a:Area)=>void;walks:Walk[];startDate:string|null;todos:Todo[];wishes:Wish[];dishes:Dish[];member:Member|null;userId:string|null;schoolCount:number;newsRefreshToken:number;online:boolean}){
   const rec=recommendation(walks,startDate)
   const openTodos=todos.filter(todo=>todo.status==='open'&&(member?.role==='admin'||todo.assignee===member?.name))
   const activeWishes=wishes.filter(wish=>!wish.archived_at)
@@ -314,6 +321,7 @@ function Overview({setArea,walks,startDate,todos,wishes,dishes,member,userId,new
     <button className="area-card" onClick={()=>setArea('todos')}><span aria-hidden="true">✓</span><div className="area-card-copy"><strong>To Do</strong><small>Aufgaben</small></div><b className="area-status">{openTodos.length} offen</b></button>
     <button className="area-card" onClick={()=>setArea('wishes')}><span aria-hidden="true">★</span><div className="area-card-copy"><strong>Wünsche</strong><small>Familienliste</small></div><b className="area-status">{activeWishes.length} aktiv</b></button>
     <button className="area-card" onClick={()=>setArea('food')}><span aria-hidden="true">🍽</span><div className="area-card-copy"><strong>Essen</strong><small>Gemeinsam bewerten</small></div><b className="area-status">{dishes.length} insgesamt</b></button>
+    <button className="area-card" onClick={()=>setArea('school')}><span aria-hidden="true">🎓</span><div className="area-card-copy"><strong>Schule</strong><small>Arbeiten &amp; Tests</small></div><b className="area-status">{formatSchoolCount(schoolCount)}</b></button>
   </div><GoodNewsCard key={userId ?? 'no-user'} userId={userId} refreshToken={newsRefreshToken} online={online}/></section>
 }
 

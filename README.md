@@ -147,6 +147,7 @@ Hauptbereich „Schule“ (Navigation unten) für Arbeiten und Tests von Nick un
 - **Rechte (RLS):** Eltern lesen, erstellen, ändern und löschen alle Termine (Zuordnung nur zu Kindern). Kinder dürfen ausschließlich eigene Termine mit `event_date >= school_today()` lesen, anlegen, ändern und löschen; die Kinderzuordnung ist unveränderlich. Vergangene Termine sind für Kinder auch per direkter API-Abfrage nicht lesbar.
 - **Archiv:** keine eigene Tabelle. Vergangen = `event_date < heute` in `Europe/Berlin` (`public.school_today()` in der Datenbank, `berlinToday()` im Client). Die Ansicht „Archiv“ gibt es nur für Eltern (neueste zuerst).
 - **Fächer:** zentral in `src/school.ts` (`schoolSubjects`); neue Fächer oder Termintypen werden dort ergänzt, der Fachname wird als Text gespeichert. Datenzugriff liegt in `src/school.ts`, UI in `src/SchoolModule.tsx`.
+- **Startseite/Bedienung:** Kachel „Schule“ zeigt die Zahl anstehender Termine („3 Termine“); „＋“ oben rechts wie in Wünsche. Fächer alphabetisch, Datum deutsch (TT.MM.JJJJ); der native Datumsdialog folgt der Gerätesprache.
 - **Deployment:** Migration einmalig mit `supabase db push` bzw. im SQL-Editor anwenden.
 - **Tests:** `src/school.test.ts` (Datumslogik und RLS gegen die echte Migration via PGlite).
 

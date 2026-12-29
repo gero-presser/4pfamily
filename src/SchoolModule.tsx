@@ -10,6 +10,7 @@ type Props = {
   member: { name: string; role: 'admin' | 'reader' } | null
   userId: string | null
   notify: (text: string) => void
+  onChanged: () => void
 }
 type Child = { id: string; name: string }
 type Form = { child_id: string; event_type: SchoolEventType | ''; subject: string; event_date: string; note: string }
@@ -17,7 +18,7 @@ type Form = { child_id: string; event_type: SchoolEventType | ''; subject: strin
 const errorText = (x: unknown) => x && typeof x === 'object' && 'message' in x ? String((x as { message?: unknown }).message) : 'Unbekannter Fehler'
 const emptyForm = (childId: string): Form => ({ child_id: childId, event_type: '', subject: '', event_date: '', note: '' })
 
-export function SchoolModule({ member, userId, notify }: Props) {
+export function SchoolModule({ member, userId, notify, onChanged }: Props) {
   const isParent = member?.role === 'admin'
   const [view, setView] = useState<SchoolView>('upcoming')
   const [events, setEvents] = useState<SchoolEvent[]>([])
@@ -69,51 +70,53 @@ export function SchoolModule({ member, userId, notify }: Props) {
     setSaving(true)
     try {
       await saveSchoolEvent(supabase, input, editingId ?? undefined)
-      close(); await load(); notify(editingId ? 'Termin gespeichert' : 'Termin angelegt')
+      close(); await load(); onChanged(); notify(editingId ? 'Termin gespeichert' : 'Termin angelegt')
     } catch (x) { setFormError(errorText(x)) } finally { setSaving(false) }
   }
 
-  const remove = async () => {
-    if (!supabase || !editingId || !confirm('Termin wirklich löschen?')) return
+  const remove = async (event: SchoolEvent) => {
+    if (!supabase || !confirm('Termin wirklich löschen?')) return
     try {
-      await deleteSchoolEvent(supabase, editingId)
-      close(); await load(); notify('Termin gelöscht')
-    } catch (x) { setFormError(errorText(x)) }
+      await deleteSchoolEvent(supabase, event.id)
+      if (editingId === event.id) close()
+      await load(); onChanged(); notify('Termin gelöscht')
+    } catch (x) { setError(errorText(x)) }
   }
 
   return <section className="module">
     <div className="module-heading"><div><p className="page-kicker">Schule</p><h1>Schule</h1></div>
-      <button className="school-add" onClick={form ? close : openNew}>{form ? 'Schließen' : '+ Termin'}</button></div>
+      <button className="round-action" onClick={form ? close : openNew} aria-label="Termin hinzufügen">＋</button></div>
     {isParent && <div className="school-tabs" role="tablist">
       {(['upcoming', 'archive'] as const).map(v => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>{v === 'upcoming' ? 'Anstehend' : 'Archiv'}</button>)}
     </div>}
-    <div className="school-filters">
-      {isParent && <label>Kind<select value={childFilter} onChange={e => setChildFilter(e.target.value)}><option value="all">Alle Kinder</option>{children.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
-      <label>Fach<select value={subjectFilter} onChange={e => setSubjectFilter(e.target.value)}><option value="all">Alle Fächer</option>{schoolSubjects.map(s => <option key={s}>{s}</option>)}</select></label>
-    </div>
+    {isParent && <label className="from-filter">Kind <select value={childFilter} onChange={e => setChildFilter(e.target.value)}><option value="all">Alle Kinder</option>{children.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
+    <label className="from-filter">Fach <select value={subjectFilter} onChange={e => setSubjectFilter(e.target.value)}><option value="all">Alle Fächer</option>{schoolSubjects.map(s => <option key={s}>{s}</option>)}</select></label>
     {error && <p className="inline-error">{error}</p>}
     {form && <form className="composer soft-card" onSubmit={submit}>
       {isParent
-        ? <label>Kind<select value={form.child_id} onChange={e => setForm({ ...form, child_id: e.target.value })} required><option value="">Bitte wählen</option>{children.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-        : <label>Kind<input value={member?.name ?? ''} readOnly /></label>}
-      <label>Typ<select value={form.event_type} onChange={e => setForm({ ...form, event_type: e.target.value as SchoolEventType })} required><option value="">Bitte wählen</option>{schoolEventTypes.map(t => <option key={t}>{t}</option>)}</select></label>
+        ? <label>Für<select value={form.child_id} onChange={e => setForm({ ...form, child_id: e.target.value })} required><option value="">Bitte wählen</option>{children.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        : <label>Für<input value={member?.name ?? ''} readOnly /></label>}
+      <div className="form-row">
+        <label>Typ<select value={form.event_type} onChange={e => setForm({ ...form, event_type: e.target.value as SchoolEventType })} required><option value="">Bitte wählen</option>{schoolEventTypes.map(t => <option key={t}>{t}</option>)}</select></label>
+        <label>Datum<input type="date" lang="de-DE" value={form.event_date} min={isParent ? undefined : today} onChange={e => setForm({ ...form, event_date: e.target.value })} required /></label>
+      </div>
+      {form.event_date && <p className="todo-privacy-note">{formatSchoolDate(form.event_date)}</p>}
       <label>Schulfach<select value={form.subject} onChange={e => setForm({ ...form, subject: e.target.value })} required><option value="">Bitte wählen</option>{schoolSubjects.map(s => <option key={s}>{s}</option>)}</select></label>
-      <label>Datum<input type="date" value={form.event_date} min={isParent ? undefined : today} onChange={e => setForm({ ...form, event_date: e.target.value })} required /></label>
-      <label>Bemerkung<textarea value={form.note} maxLength={1000} onChange={e => setForm({ ...form, note: e.target.value })} placeholder="Optional, z. B. Themen" /></label>
+      <textarea placeholder="Bemerkung" aria-label="Bemerkung" value={form.note} maxLength={1000} onChange={e => setForm({ ...form, note: e.target.value })} />
       {formError && <p className="inline-error">{formError}</p>}
-      <button className="primary-button" disabled={saving}>{saving ? 'Wird gespeichert…' : editingId ? 'Speichern' : 'Anlegen'}</button>
-      {editingId && <button type="button" className="school-delete" onClick={() => void remove()}>Löschen</button>}
-      <button type="button" className="secondary-button" onClick={close}>Abbrechen</button>
+      <button className="primary-button" disabled={saving}>{saving ? 'Wird gespeichert…' : editingId ? 'Aktualisieren' : 'Hinzufügen'}</button>
+      {editingId && <button type="button" className="secondary-button" onClick={close}>Abbrechen</button>}
     </form>}
     {loading ? <p className="school-hint">Lade Termine…</p> : visible.length === 0
       ? <div className="todo-empty"><span aria-hidden="true">🎓</span>
         <strong>{activeView === 'upcoming' ? 'Keine anstehenden Schultermine.' : 'Keine vergangenen Schultermine vorhanden.'}</strong>
-        {activeView === 'upcoming' && isParent && <button className="primary-button" onClick={openNew}>+ Termin</button>}</div>
-      : <div className="list">{visible.map(e => <article key={e.id} className={`school-card ${e.event_type === 'Arbeit' ? 'exam' : 'quiz'}`} onClick={() => openEdit(e)}>
-        <strong>{formatSchoolDate(e.event_date)}</strong>
-        <p className="school-subject">{e.subject} · <span className="school-type">{e.event_type}</span></p>
-        {isParent && <small>{childName[e.child_id] ?? 'Kind'}</small>}
-        {e.note && <p className="school-note">{e.note}</p>}
+        {activeView === 'upcoming' && isParent && <button className="primary-button" onClick={openNew}>Termin anlegen</button>}</div>
+      : <div className="wish-list">{visible.map(e => <article key={e.id} className="wish-card" onClick={() => openEdit(e)}>
+        <div className={`wish-icon school-${e.event_type}`}><span>{e.event_type === 'Arbeit' ? '📝' : '✏️'}</span></div>
+        <div><strong>{formatSchoolDate(e.event_date)}</strong>
+          <p><span>{e.subject}</span> · <span>{e.event_type}</span>{isParent && <> · <span>{childName[e.child_id] ?? 'Kind'}</span></>}</p>
+          {e.note && <small>{e.note}</small>}</div>
+        <button className="archive" onClick={ev => { ev.stopPropagation(); void remove(e) }} aria-label="Löschen">⌫</button>
       </article>)}</div>}
   </section>
 }

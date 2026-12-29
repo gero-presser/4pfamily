@@ -1,10 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 // Zentrale Fächerliste: Erweiterung hier genügt, die Datenbank speichert den Namen als Text.
+// Die Anzeige ist automatisch alphabetisch (deutsche Sortierung).
 export const schoolSubjects = [
   'Deutsch', 'Mathematik', 'Englisch', 'Französisch', 'Biologie', 'Chemie', 'Physik', 'Geschichte',
   'Erdkunde', 'Politik / Wirtschaft', 'Informatik', 'Philosophie', 'Kunst', 'Musik', 'Sport', 'Sonstiges'
-] as const
+].sort((a, b) => a.localeCompare(b, 'de'))
 export const schoolEventTypes = ['Arbeit', 'Test'] as const
 export type SchoolEventType = typeof schoolEventTypes[number]
 
@@ -64,6 +65,14 @@ export async function listSchoolEvents(client: SupabaseClient, view: SchoolView,
   if (error) throw error
   return (data ?? []) as SchoolEvent[]
 }
+
+export async function countUpcomingSchoolEvents(client: SupabaseClient, today: string) {
+  const { count, error } = await client.from('school_events').select('id', { count: 'exact', head: true }).gte('event_date', today)
+  if (error) throw error
+  return count ?? 0
+}
+
+export const formatSchoolCount = (count: number) => `${count} ${count === 1 ? 'Termin' : 'Termine'}`
 
 export async function saveSchoolEvent(client: SupabaseClient, input: SchoolEventInput, id?: string) {
   const { error } = id

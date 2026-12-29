@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { berlinToday, filterSchoolEvents, formatSchoolDate, validateSchoolInput, type SchoolEvent } from './school'
+import { berlinToday, filterSchoolEvents, formatSchoolCount, formatSchoolDate, schoolSubjects, validateSchoolInput, type SchoolEvent } from './school'
 
 const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`
 const [gero, ivonne, nick, bob, outsider] = [1, 2, 3, 4, 5].map(id)
@@ -16,6 +16,11 @@ describe('Schule: Datumslogik', () => {
     expect(berlinToday(new Date('2027-10-31T23:00:00Z'))).toBe('2027-11-01')
   })
   it('formatiert mit Wochentag', () => expect(formatSchoolDate('2027-01-19')).toBe('Di, 19.01.2027'))
+  it('sortiert Fächer alphabetisch und formatiert die Terminanzahl', () => {
+    expect([...schoolSubjects]).toEqual([...schoolSubjects].sort((a, b) => a.localeCompare(b, 'de')))
+    expect(schoolSubjects[0]).toBe('Biologie')
+    expect([formatSchoolCount(0), formatSchoolCount(1), formatSchoolCount(3)]).toEqual(['0 Termine', '1 Termin', '3 Termine'])
+  })
   it('trennt anstehend und Archiv, filtert und sortiert', () => {
     const e = (n: number, date: string, child: string, subject = 'Mathematik'): SchoolEvent => ({ id: String(n), child_id: child, event_type: 'Test', subject, event_date: date, note: null })
     const list = [e(1, '2027-01-20', nick), e(2, '2027-01-19', bob, 'Deutsch'), e(3, '2027-01-18', nick), e(4, '2027-01-17', nick), e(5, '2027-01-21', nick)]
