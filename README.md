@@ -182,3 +182,13 @@ supabase test db
 ```
 
 Es dürfen keine Datenbank-Resets oder destruktiven Migrationen auf produktiven Daten ausgeführt werden.
+
+## 4P Pet (gemeinsames Familienwesen)
+
+Ein kooperatives Tamagotchi-artiges Wesen (Fuchs-Drache) für die ganze Familie. Jedes aktive Familienmitglied darf pro Berliner Kalendertag genau eine Aktion ausführen (Füttern, Kuscheln, Ausruhen, Spielen).
+
+- **Datenbank:** `supabase/migrations/20261229150000_pet.sql` (rein additiv: Tabellen `family_pets`, `pet_actions`, `pet_relationships`, `pet_events`, `pet_inventory`, `pet_stories`; RLS nur lesend, Schreiben ausschließlich über die RPCs `pet_hatch`, `pet_rename`, `perform_pet_action`, `pet_get_state`). Vor dem ersten Einsatz einspielen (`supabase db push` oder SQL-Editor).
+- **Entscheidungen:** Die App kennt keine Familien-ID; „die Familie“ sind alle aktiven `family_members`, daher gibt es genau ein Wesen (Singleton-Index). Tageswechsel und automatische Pflege (+10 aufs niedrigste Bedürfnis je fehlender Aktion, höchstens bis 60) werden idempotent beim nächsten autorisierten Zugriff nachgeholt. Bedürfnisse sinken täglich um 8, nie unter 20. Kein Tod, keine Rangliste; Beziehungswerte sind nur für den jeweiligen Nutzer sichtbar.
+- **Inhalte:** zentral in `src/petContent.ts`; Figur als lokales SVG in `src/PetCharacter.tsx`; Animationen per CSS mit `prefers-reduced-motion`-Unterstützung.
+- **Tests:** `src/petDatabase.test.ts` (PGlite: Sicherheit, Zeitmodell, Spiellogik), `src/pet.test.tsx` (Client/UI).
+- **Einschränkungen:** Nur In-App-Hinweise, kein Push; Synchronisation per Aktualisierung (Fokus/60 s) statt Realtime.
