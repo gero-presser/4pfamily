@@ -12,9 +12,10 @@ import { WeatherCard } from './weather'
 import { averageRatings } from './food'
 import { GoodNewsCard } from './GoodNewsCard'
 import { OccasionNotice } from './OccasionNotice'
+import { SchoolModule } from './SchoolModule'
 
 type Member = { auth_user_id: string; name: string; role: 'admin' | 'reader'; active: boolean }
-type Area = 'overview' | 'walks' | 'todos' | 'wishes' | 'food'
+type Area = 'overview' | 'walks' | 'todos' | 'wishes' | 'food' | 'school'
 const todoAssignees = ['Gero', 'Ivonne', 'Nick', 'Bob'] as const
 type TodoAssignee = typeof todoAssignees[number]
 type Todo = { id: string; title: string; description: string; assignee: TodoAssignee; due_date: string; status: 'open'|'done'|'archived' }
@@ -290,12 +291,14 @@ export function App(){
     {area==='todos'&&<Todos todos={todos} member={member} reload={loadData} setError={setError}/>}
     {area==='wishes'&&<Wishes wishes={wishes} member={member} userId={userId} memberNames={memberNames} reload={loadWishes} setError={setError}/>}
     {area==='food'&&<Food dishes={dishes} ratings={dishRatings} suggestion={foodSuggestion} suggestionNotice={foodSuggestionNotice} member={member} userId={userId} memberNames={memberNames} reload={loadFood} setError={setError}/>}
+    {area==='school'&&<SchoolModule member={member} userId={userId} notify={setToast}/>}
     <nav className="bottom-nav">
       <button className={area==='overview'?'active':''} onClick={goOverview} aria-label="Übersicht">⌂<span>Übersicht</span></button>
       <button className={area==='walks'?'active':''} onClick={()=>setArea('walks')} aria-label="Hunderunde">🐾<span>Hunderunde</span></button>
       <button className={area==='todos'?'active':''} onClick={()=>setArea('todos')} aria-label="To Do">✓<span>To Do</span></button>
       <button className={area==='wishes'?'active':''} onClick={()=>setArea('wishes')} aria-label="Wünsche">★<span>Wünsche</span></button>
       <button className={area==='food'?'active':''} onClick={()=>setArea('food')} aria-label="Essen">🍽<span>Essen</span></button>
+            <button className={area==='school'?'active':''} onClick={()=>setArea('school')} aria-label="Schule">🎓<span>Schule</span></button>
     </nav>
   </main>
 }
