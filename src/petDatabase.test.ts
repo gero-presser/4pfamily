@@ -225,6 +225,7 @@ describe('4P Pet: Beziehungen, Entdeckungen und Geschichten', () => {
 
     await db.exec('reset role')
     await db.exec(`update public.pet_inventory set item_type='leuchtender_stein'`)
+    await db.exec('delete from public.pet_stories')
     await db.exec(`insert into public.pet_stories(pet_id, story_type, last_progress_at) select id, 'stein', '2040-01-01T10:00:00Z' from public.family_pets`)
     const steps: number[] = []
     for (const day of ['2040-01-05', '2040-02-20', '2040-03-01']) { // Pausen zwischen den Tagen
@@ -267,5 +268,6 @@ describe('4P Pet: Beziehungen, Entdeckungen und Geschichten', () => {
     expect(await db.query("select public.pet_relationship_level(75) a, public.pet_relationship_level(35) b, public.pet_relationship_level(15) c, public.pet_relationship_level(0) d")).toMatchObject({ rows: [{ a: 5, b: 4, c: 3, d: 0 }] })
   })
 })
+
 
 
