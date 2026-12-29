@@ -138,6 +138,19 @@ Essenstipp-Probelauf auslösen, ohne den heutigen Vorschlag zu ändern. Die
 Vorschau zählt zum selben manuellen Budget und wird ausschließlich im
 zugriffsbeschränkten Diagnoseeintrag gespeichert.
 
+## Schule
+
+Hauptbereich „Schule“ (Navigation unten) für Arbeiten und Tests von Nick und Bob.
+
+- **Datenmodell:** Tabelle `public.school_events` (Migration `20261229100000_school_events.sql`): `id`, `child_id` (→ `auth.users`), `event_type` (`Arbeit`/`Test`), `subject` (Text), `event_date` (`date`, ohne Uhrzeit), `note`, `created_at`, `updated_at` (Trigger). Indizes auf `(child_id, event_date)` und `event_date`. Die Migration ist rein additiv.
+- **Kinder/Eltern:** keine hartcodierten Namen. Eltern = aktive `family_members` mit Rolle `admin`, Kinder = aktive Mitglieder mit Rolle `reader` (Hilfsfunktion `is_school_child`).
+- **Rechte (RLS):** Eltern lesen, erstellen, ändern und löschen alle Termine (Zuordnung nur zu Kindern). Kinder dürfen ausschließlich eigene Termine mit `event_date >= school_today()` lesen, anlegen, ändern und löschen; die Kinderzuordnung ist unveränderlich. Vergangene Termine sind für Kinder auch per direkter API-Abfrage nicht lesbar.
+- **Archiv:** keine eigene Tabelle. Vergangen = `event_date < heute` in `Europe/Berlin` (`public.school_today()` in der Datenbank, `berlinToday()` im Client). Die Ansicht „Archiv“ gibt es nur für Eltern (neueste zuerst).
+- **Fächer:** zentral in `src/school.ts` (`schoolSubjects`); neue Fächer oder Termintypen werden dort ergänzt, der Fachname wird als Text gespeichert. Datenzugriff liegt in `src/school.ts`, UI in `src/SchoolModule.tsx`.
+- **Startseite/Bedienung:** Kachel „Schule“ zeigt die Zahl anstehender Termine („3 Termine“); „＋“ oben rechts wie in Wünsche. Fächer alphabetisch, Datum deutsch (TT.MM.JJJJ); der native Datumsdialog folgt der Gerätesprache.
+- **Deployment:** Migration einmalig mit `supabase db push` bzw. im SQL-Editor anwenden.
+- **Tests:** `src/school.test.ts` (Datumslogik und RLS gegen die echte Migration via PGlite).
+
 ## Supabase
 
 Migrationen liegen in `supabase/migrations` und werden in dieser Reihenfolge angewendet. Keine produktiven Daten oder Accounts werden per Migration angelegt.

@@ -117,7 +117,7 @@ button { cursor: pointer; }
 .area-card strong { font-size:22px; }
 .area-card small { opacity:1; }
 .header-actions { display:flex; gap:8px; }
-.bottom-nav { position:fixed; z-index:20; left:50%; bottom:max(8px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(calc(100% - 24px),496px); display:grid; grid-template-columns:repeat(5,1fr); gap:2px; padding:7px; border-radius:22px; background:rgba(255,255,255,.96); box-shadow:0 12px 35px rgba(32,35,58,.16); backdrop-filter:blur(16px); }
+.bottom-nav { position:fixed; z-index:20; left:50%; bottom:max(8px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(calc(100% - 24px),496px); display:grid; grid-template-columns:repeat(6,1fr); gap:2px; padding:7px; border-radius:22px; background:rgba(255,255,255,.96); box-shadow:0 12px 35px rgba(32,35,58,.16); backdrop-filter:blur(16px); }
 .bottom-nav button { border:0; background:transparent; color:#777d94; min-height:52px; border-radius:16px; display:grid; place-items:center; font-size:18px; }
 .bottom-nav button.active { color:var(--brand-blue); background:rgba(18,58,156,.10); }
 .bottom-nav span { font-size:10px; }
@@ -505,3 +505,21 @@ button,.bottom-nav button,.round-action,.refresh-global,.icon-button { min-heigh
   .refresh-global.refreshing { animation:none; }
   .action-feedback { animation:none; }
 }
+
+.school-tabs { display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:14px 0 10px; }
+.school-tabs button { min-height:44px;border:1px solid #e3e5ef;border-radius:14px;background:white;color:#777d94;font-weight:800; }
+.school-tabs button.active { border-color:var(--brand-blue);color:var(--brand-blue);background:rgba(18,58,156,.07); }
+.wish-icon.school-Arbeit { background:rgba(18,58,156,.12); }
+.wish-icon.school-Test { background:rgba(255,191,63,.22); }
+.school-hint { color:#777d94; }
+.composer label { display:grid;gap:4px;font-size:12px;font-weight:800;color:#777d94; }
+.composer input[type=date] { min-height:44px;font-size:16px; }
+
+/* Startseite: zweispaltige Kacheln, Überschrift bündig mit den Detailseiten */
+.overview { padding-top:0; }
+.overview .area-grid { grid-template-columns:1fr 1fr;gap:12px; }
+.overview .area-card { grid-template-columns:1fr;justify-items:start;align-content:start;gap:4px;min-height:132px;padding:14px;border-radius:22px; }
+.overview .area-card span { grid-row:auto;font-size:30px;text-align:left; }
+.overview .area-card strong { font-size:18px; }
+.overview .area-status { margin:6px 0 0;text-align:left; }
+.overview .area-card:last-child:nth-child(odd) { grid-column:1/-1; }
