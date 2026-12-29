@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { berlinToday, filterSchoolEvents, formatSchoolCount, formatSchoolDate, schoolSubjects, validateSchoolInput, type SchoolEvent } from './school'
+import { berlinToday, daysUntil, formatDaysUntil, filterSchoolEvents, formatSchoolCount, formatSchoolDate, schoolSubjects, validateSchoolInput, type SchoolEvent } from './school'
 
 const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`
 const [gero, ivonne, nick, bob, outsider] = [1, 2, 3, 4, 5].map(id)
@@ -14,6 +14,10 @@ describe('Schule: Datumslogik', () => {
     expect(berlinToday(new Date('2027-10-30T21:30:00Z'))).toBe('2027-10-30')
     expect(berlinToday(new Date('2027-10-31T22:59:00Z'))).toBe('2027-10-31')
     expect(berlinToday(new Date('2027-10-31T23:00:00Z'))).toBe('2027-11-01')
+  })
+  it('berechnet Tage bis zum Termin', () => {
+    expect([daysUntil('2027-03-27','2027-03-27'), daysUntil('2027-03-27','2027-03-28'), daysUntil('2027-03-27','2027-04-06')]).toEqual([0, 1, 10])
+    expect([formatDaysUntil(0), formatDaysUntil(1), formatDaysUntil(5)]).toEqual(['Heute', 'Morgen', 'in 5 Tagen'])
   })
   it('formatiert mit Wochentag', () => expect(formatSchoolDate('2027-01-19')).toBe('Di, 19.01.2027'))
   it('sortiert Fächer alphabetisch und formatiert die Terminanzahl', () => {
@@ -64,6 +68,7 @@ describe('Schule: Datenbankrechte', () => {
         ('${nick}','Nick','reader',true),('${bob}','Bob','reader',true);
     `)
     await db.exec(await readFile(new URL('../supabase/migrations/20261229100000_school_events.sql', import.meta.url), 'utf8'))
+    await db.exec(await readFile(new URL('../supabase/migrations/20261229130000_school_event_type_uebungstag.sql', import.meta.url), 'utf8'))
     await db.exec(`
       insert into public.school_events(child_id,event_type,subject,event_date) values
         ('${nick}','Arbeit','NickAlt',public.school_today() - 1),
@@ -85,6 +90,13 @@ describe('Schule: Datenbankrechte', () => {
       await expect(insert(outsider, '2030-01-01')).rejects.toThrow()
       await expect(insert(gero, '2030-01-01')).rejects.toThrow()
     }
+  })
+
+  it('erlaubt den Typ Übungstag und lehnt unbekannte Typen ab', async () => {
+    await as(gero)
+    await db.query("insert into public.school_events(child_id,event_type,subject,event_date) values ($1,'Übungstag','Übung','2030-01-01')", [nick])
+    await expect(db.query("insert into public.school_events(child_id,event_type,subject,event_date) values ($1,'Quiz','X','2030-01-01')", [nick])).rejects.toThrow()
+    await db.query("delete from public.school_events where subject='Übung'")
   })
 
   it('Kinder sehen nur eigene, nicht vergangene Termine', async () => {

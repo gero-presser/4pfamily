@@ -6,7 +6,7 @@ export const schoolSubjects = [
   'Deutsch', 'Mathematik', 'Englisch', 'Französisch', 'Biologie', 'Chemie', 'Physik', 'Geschichte',
   'Erdkunde', 'Politik / Wirtschaft', 'Informatik', 'Philosophie', 'Kunst', 'Musik', 'Sport', 'Sonstiges'
 ].sort((a, b) => a.localeCompare(b, 'de'))
-export const schoolEventTypes = ['Arbeit', 'Test'] as const
+export const schoolEventTypes = ['Arbeit', 'Test', 'Übungstag'] as const
 export type SchoolEventType = typeof schoolEventTypes[number]
 
 export type SchoolEvent = {
@@ -48,7 +48,7 @@ export function filterSchoolEvents(
 
 export function validateSchoolInput(input: Partial<SchoolEventInput>) {
   if (!input.child_id) return 'Bitte ein Kind auswählen.'
-  if (!input.event_type) return 'Bitte Arbeit oder Test auswählen.'
+  if (!input.event_type) return 'Bitte einen Typ auswählen.'
   if (!input.subject) return 'Bitte ein Schulfach auswählen.'
   if (!input.event_date || !/^\d{4}-\d{2}-\d{2}$/.test(input.event_date)) return 'Bitte ein Datum auswählen.'
   return ''
@@ -91,4 +91,20 @@ export async function listSchoolChildren(client: SupabaseClient) {
     .eq('role', 'reader').eq('active', true).order('name')
   if (error) throw error
   return (data ?? []).map(m => ({ id: m.auth_user_id as string, name: m.name as string }))
+}
+
+export const schoolEventIcons: Record<SchoolEventType, string> = { Arbeit: '📝', Test: '✅', Übungstag: '📚' }
+export const schoolSoonDays = 10
+
+// Kalendertage zwischen zwei ISO-Datumswerten (zeitzonenneutral über UTC)
+export function daysUntil(today: string, date: string): number {
+  const [ty, tm, td] = today.split('-').map(Number)
+  const [dy, dm, dd] = date.split('-').map(Number)
+  return Math.round((Date.UTC(dy, dm - 1, dd) - Date.UTC(ty, tm - 1, td)) / 86400000)
+}
+
+export function formatDaysUntil(days: number): string {
+  if (days === 0) return 'Heute'
+  if (days === 1) return 'Morgen'
+  return `in ${days} Tagen`
 }

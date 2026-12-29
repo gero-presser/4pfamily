@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabaseClient'
 import {
-  berlinToday, deleteSchoolEvent, filterSchoolEvents, formatSchoolDate, listSchoolChildren, listSchoolEvents,
+  berlinToday, daysUntil, formatDaysUntil, schoolEventIcons, schoolSoonDays, deleteSchoolEvent, filterSchoolEvents, formatSchoolDate, listSchoolChildren, listSchoolEvents,
   saveSchoolEvent, schoolEventTypes, schoolSubjects, validateSchoolInput,
   type SchoolEvent, type SchoolEventType, type SchoolView
 } from './school'
@@ -111,12 +111,20 @@ export function SchoolModule({ member, userId, notify, onChanged }: Props) {
       ? <div className="todo-empty"><span aria-hidden="true">🎓</span>
         <strong>{activeView === 'upcoming' ? 'Keine anstehenden Schultermine.' : 'Keine vergangenen Schultermine vorhanden.'}</strong>
         {activeView === 'upcoming' && isParent && <button className="primary-button" onClick={openNew}>Termin anlegen</button>}</div>
-      : <div className="wish-list">{visible.map(e => <article key={e.id} className="wish-card" onClick={() => openEdit(e)}>
-        <div className={`wish-icon school-${e.event_type}`}><span>{e.event_type === 'Arbeit' ? '📝' : '✏️'}</span></div>
-        <div><strong>{formatSchoolDate(e.event_date)}</strong>
-          <p><span>{e.subject}</span> · <span>{e.event_type}</span>{isParent && <> · <span>{childName[e.child_id] ?? 'Kind'}</span></>}</p>
-          {e.note && <small>{e.note}</small>}</div>
-        <button className="archive" onClick={ev => { ev.stopPropagation(); void remove(e) }} aria-label="Löschen">⌫</button>
-      </article>)}</div>}
+      : <div className="wish-list">{visible.map(e => {
+        const days = daysUntil(today, e.event_date)
+        const soon = activeView === 'upcoming' && days <= schoolSoonDays
+        const name = childName[e.child_id] ?? 'Kind'
+        return <article key={e.id} className={`wish-card school-card ${soon ? 'soon' : ''}`} onClick={() => openEdit(e)}>
+          <div className={`wish-icon school-${e.event_type}`}><span aria-hidden="true">{schoolEventIcons[e.event_type]}</span></div>
+          <div>
+            <div className="school-title"><strong>{e.subject}</strong>{isParent && <span className={`child-chip child-${name.toLowerCase()}`}><i />{name}</span>}</div>
+            <p><span>{formatSchoolDate(e.event_date)}</span> · <span>{e.event_type}</span></p>
+            {activeView === 'upcoming' && <span className={`days-badge ${soon ? 'soon' : ''}`}>{formatDaysUntil(days)}</span>}
+            {e.note && <small>{e.note}</small>}
+          </div>
+          <button className="archive" onClick={ev => { ev.stopPropagation(); void remove(e) }} aria-label="Löschen">⌫</button>
+        </article>
+      })}</div>}
   </section>
 }

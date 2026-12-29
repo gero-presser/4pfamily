@@ -523,3 +523,34 @@ button,.bottom-nav button,.round-action,.refresh-global,.icon-button { min-heigh
 .overview .area-card strong { font-size:18px; }
 .overview .area-status { margin:6px 0 0;text-align:left; }
 .overview .area-card:last-child:nth-child(odd) { grid-column:1/-1; }
+/* Einheitliche Typografie für Eingabe-, Auswahl- und Filterfelder (16px verhindert zudem den iOS-Zoom) */
+select, textarea { font: inherit; color: inherit; }
+.composer input, .composer textarea, .composer select,
+.admin-settings input, .admin-settings select, .login-card input,
+.from-filter select, .from-filter, .food-toolbar select, .dish-name-filter input { font-size: 16px; }
+.composer input, .composer select { min-height: 48px; }
+.composer textarea { min-height: 96px; line-height: 1.4; }
+.composer label { font-size: 14px; }
+.from-filter { font-weight: 800; }
+.from-filter select { min-height: 48px; font-weight: 700; color: #20233a; }
+.from-filter button { font-size: 14px; padding: 0 12px; }
+.food-toolbar label:first-child, .dish-name-filter { font-size: 12px; }
+.food-toolbar select { font-weight: 700; }
+.unrated-filter { font-size: 14px; }
+.todo-privacy-note { font-size: 14px; }
+.dish-admin-actions button, .dish-admin-actions .archive { width: auto; height: auto; min-height: 48px; padding: 0 18px; border-radius: 12px; font-size: 16px; font-weight: 800; flex: 1; }
+
+/* Schule: Karten */
+.school-card { align-items: start; }
+.school-card.soon { border: 2px solid #e9a21c; background: linear-gradient(135deg,#fff,#fff8e8); }
+.school-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.school-title strong { font-size: 19px; letter-spacing: -.01em; color: #20233a; }
+.school-card p { font-size: 14px; margin: 4px 0; }
+.child-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 6px; border-radius: 999px; background: #f1f2f6; color: #20233a; font-size: 13px; font-weight: 800; }
+.child-chip i { width: 14px; height: 14px; border-radius: 50%; background: #9aa1b5; }
+.child-chip.child-nick i { background: var(--nick-color); }
+.child-chip.child-bob i { background: var(--bob-color); }
+.days-badge { display: inline-block; margin: 2px 0 4px; padding: 3px 10px; border-radius: 999px; background: #eef0ff; color: var(--brand-blue); font-size: 13px; font-weight: 800; }
+.days-badge.soon { background: #e9a21c; color: #3b2a05; }
+.school-card small { display: block; font-size: 14px; }
+.wish-icon.school-Übungstag { background: rgba(35,132,75,.15); }

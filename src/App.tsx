@@ -113,6 +113,14 @@ export function App(){
     try{setSchoolCount(await countUpcomingSchoolEvents(supabase,berlinToday()))}catch{setSchoolCount(0)}
   }
 
+  useEffect(()=>{
+    if(area!=='overview'||!loggedIn)return
+    void loadSchool()
+    const onVisible=()=>{if(document.visibilityState==='visible')void loadSchool()}
+    document.addEventListener('visibilitychange',onVisible)
+    return()=>document.removeEventListener('visibilitychange',onVisible)
+  },[area,loggedIn])
+
   const loadFood=async()=>{
     if(!supabase)return
     const berlinDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
