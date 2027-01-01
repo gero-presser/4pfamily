@@ -14,14 +14,16 @@ import { GoodNewsCard } from './GoodNewsCard'
 import { OccasionNotice } from './OccasionNotice'
 import { SchoolModule } from './SchoolModule'
 import { PetModule } from './PetModule'
+import { JournalModule } from './JournalModule'
 import { PetCharacter, PetEgg } from './PetCharacter'
 import { loadPet, moodFor, statusLine, type PetState } from './pet'
 import { berlinToday, countUpcomingSchoolEvents, formatSchoolCount } from './school'
 
 type Member = { auth_user_id: string; name: string; role: 'admin' | 'reader'; active: boolean }
-type Area = 'overview' | 'walks' | 'todos' | 'wishes' | 'food' | 'school' | 'pet'
+type Area = 'overview' | 'walks' | 'todos' | 'wishes' | 'food' | 'school' | 'pet' | 'journal'
 const todoAssignees = ['Gero', 'Ivonne', 'Nick', 'Bob'] as const
 type TodoAssignee = typeof todoAssignees[number]
+const dueFilters=[{key:'today',label:'Heute',days:0},{key:'3d',label:'3 Tage',days:3},{key:'1w',label:'1 Woche',days:7},{key:'1m',label:'1 Monat',days:30},{key:'all',label:'Alles',days:null}] as const
 type Todo = { id: string; title: string; description: string; assignee: TodoAssignee; due_date: string; status: 'open'|'done'|'archived' }
 type Wish = { id: string; category: 'Geschenk'|'Film'|'Ausflug'|'Einkaufen'; wish: string; note: string; created_by: string; for_user_id?: string|null; archived_at: string|null }
 type Dish = { id:string; name:string; description:string|null; created_by:string; created_at:string }
@@ -316,6 +318,7 @@ export function App(){
     {area==='todos'&&<Todos todos={todos} member={member} reload={loadData} setError={setError}/>}
     {area==='wishes'&&<Wishes wishes={wishes} member={member} userId={userId} memberNames={memberNames} reload={loadWishes} setError={setError}/>}
     {area==='food'&&<Food dishes={dishes} ratings={dishRatings} suggestion={foodSuggestion} suggestionNotice={foodSuggestionNotice} member={member} userId={userId} memberNames={memberNames} reload={loadFood} setError={setError}/>}
+    {area==='journal'&&<JournalModule isAdmin={member?.role==='admin'}/>}
     {area==='pet'&&<PetModule member={member} notify={setToast} onState={setPetState}/>}
     {area==='school'&&<SchoolModule member={member} userId={userId} notify={setToast} onChanged={()=>void loadSchool()}/>}
     <nav className="bottom-nav">
@@ -342,7 +345,7 @@ function Overview({setArea,walks,startDate,todos,wishes,dishes,member,userId,sch
     <button className="area-card" onClick={()=>setArea('wishes')}><span aria-hidden="true">★</span><div className="area-card-copy"><strong>Wünsche</strong><small>Familienliste</small></div><b className="area-status">{activeWishes.length} aktiv</b></button>
     <button className="area-card" onClick={()=>setArea('food')}><span aria-hidden="true">🍽</span><div className="area-card-copy"><strong>Essen</strong><small>Gemeinsam bewerten</small></div><b className="area-status">{dishes.length} insgesamt</b></button>
     <button className="area-card" onClick={()=>setArea('school')}><span aria-hidden="true">🎓</span><div className="area-card-copy"><strong>Schule</strong><small>Arbeiten &amp; Tests</small></div><b className="area-status">{formatSchoolCount(schoolCount)}</b></button>
-  <button className="area-card pet-card" onClick={()=>setArea('pet')}><span className="pet-card-art" aria-hidden="true">{petState?.pet?<PetCharacter stage={petState.pet.stage} mood={moodFor(petState.pet)} personality={petState.pet} size={64}/>:<PetEgg size={64}/>}</span><div className="area-card-copy"><strong>4P Pet</strong><small>{pet.title}</small></div><b className="area-status">{pet.hint}</b></button>
+  {member?.role==='admin'&&<button className="area-card" onClick={()=>setArea('journal')}><span aria-hidden="true">📖</span><div className="area-card-copy"><strong>Journal</strong><small>Was ist passiert?</small></div><b className="area-status">Protokoll</b></button>}`n  <button className="area-card pet-card" onClick={()=>setArea('pet')}><span className="pet-card-art" aria-hidden="true">{petState?.pet?<PetCharacter stage={petState.pet.stage} mood={moodFor(petState.pet)} personality={petState.pet} size={64}/>:<PetEgg size={64}/>}</span><div className="area-card-copy"><strong>4P Pet</strong><small>{pet.title}</small></div><b className="area-status">{pet.hint}</b></button>
   </div><GoodNewsCard key={userId ?? 'no-user'} userId={userId} refreshToken={newsRefreshToken} online={online}/></section>
 }
 
@@ -405,10 +408,15 @@ function ParticipationMark({participation}:{participation:Participation}){return
 function Todos({todos,member,reload,setError}:{todos:Todo[];member:Member|null;reload:()=>Promise<void>;setError:(s:string)=>void}){
   const [open,setOpen]=useState(false)
   const [title,setTitle]=useState(''),[description,setDescription]=useState(''),[assignee,setAssignee]=useState<''|TodoAssignee>(''),[due,setDue]=useState(today())
+  const [assignees,setAssignees]=useState<TodoAssignee[]>([])
+  const [personFilter,setPersonFilter]=useState<'Alle'|TodoAssignee>('Alle')
+  const [dueFilter,setDueFilter]=useState<typeof dueFilters[number]['key']>('all')
   const [search,setSearch]=useState('')
   const [editingTodoId,setEditingTodoId]=useState<string|null>(null)
   const create=async(e:FormEvent)=>{
-    e.preventDefault();if(!supabase||!assignee)return
+    e.preventDefault();if(!supabase)return
+    if(editingTodoId&&!assignee)return
+    if(!editingTodoId&&assignees.length===0)return
     if(editingTodoId){
       const {error}=await supabase.rpc('edit_todo',{
         p_todo_id:editingTodoId,p_title:title,p_description:description,p_assignee:assignee,p_due_date:due
@@ -416,20 +424,20 @@ function Todos({todos,member,reload,setError}:{todos:Todo[];member:Member|null;r
       if(error)setError(formatError(error))
       else{
         await reload()
-        setOpen(false);setEditingTodoId(null);setTitle('');setDescription('');setAssignee('')
+        setOpen(false);setEditingTodoId(null);setTitle('');setDescription('');setAssignee('');setAssignees([])
       }
       return
     }
     const user=(await supabase.auth.getUser()).data.user?.id
-    const {error}=await supabase.from('todos').insert({title,description,assignee,due_date:due,status:'open',created_by:user})
-    if(error)setError(formatError(error));else{setOpen(false);setTitle('');setDescription('');setAssignee('');await reload()}
+    const {error}=await supabase.from('todos').insert(assignees.map(name=>({title,description,assignee:name,due_date:due,status:'open',created_by:user})))
+    if(error)setError(formatError(error));else{setOpen(false);setTitle('');setDescription('');setAssignee('');setAssignees([]);await reload()}
   }
   const startTodoEdit=(todo:Todo)=>{
     if(member?.role!=='admin')return
     setEditingTodoId(todo.id);setTitle(todo.title);setDescription(todo.description);setAssignee(todo.assignee);setDue(todo.due_date);setOpen(true)
   }
   const closeTodoForm=()=>{
-    setOpen(false);setEditingTodoId(null);setTitle('');setDescription('');setAssignee('')
+    setOpen(false);setEditingTodoId(null);setTitle('');setDescription('');setAssignee('');setAssignees([])
   }
   const updateStatus=async(todo:Todo,status:'open'|'done'|'archived')=>{
     if(!supabase)return
@@ -438,7 +446,8 @@ function Todos({todos,member,reload,setError}:{todos:Todo[];member:Member|null;r
   }
   const visibleTodos=todos.filter(t=>t.status!=='archived'&&(member?.role==='admin'||t.assignee===member?.name)).sort((a,b)=>a.due_date.localeCompare(b.due_date))
   const openTodos=visibleTodos.filter(todo=>todo.status==='open')
-  const searchedTodos=visibleTodos.filter(todo=>
+  const dueLimit=dueFilters.find(f=>f.key===dueFilter)?.days??null
+  const searchedTodos=visibleTodos.filter(todo=>(personFilter==='Alle'||todo.assignee===personFilter)&&(dueLimit===null||todo.due_date<=dateMinus(today(),-dueLimit))&&
     `${todo.title} ${todo.description} ${todo.assignee}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())
   )
   const activeSearchTodos=searchedTodos.filter(todo=>todo.status!=='done')
@@ -452,8 +461,8 @@ function Todos({todos,member,reload,setError}:{todos:Todo[];member:Member|null;r
   }
   const groups=['Überfällig','Heute','Morgen','Diese Woche','Später'].map(label=>({label,todos:activeSearchTodos.filter(todo=>dueLabel(todo.due_date)===label)})).filter(group=>group.todos.length)
   return <section className="module"><div className="module-heading"><div><p className="page-kicker">To Do</p><h1>To Do</h1></div>{member?.role==='admin'&&<button className="round-action" onClick={()=>{if(open)closeTodoForm();else{setEditingTodoId(null);setOpen(true)}}} aria-label="To Do hinzufügen">＋</button>}</div>
-    {open&&<form className="composer soft-card" onSubmit={create}><input placeholder="To Do" value={title} onChange={e=>setTitle(e.target.value)} required/><textarea placeholder="Beschreibung" value={description} onChange={e=>setDescription(e.target.value)}/><div className="form-row"><label>Für<select aria-label="Für" value={assignee} onChange={e=>setAssignee(todoAssignees.find(name=>name===e.target.value)??'')} required><option value="">Bitte wählen</option>{todoAssignees.map(name=><option key={name} value={name}>{name}</option>)}</select></label><label>Bis<input type="date" value={due} onChange={e=>setDue(e.target.value)} required/></label></div><p className="todo-privacy-note">Kinder sehen nur ihre eigenen Aufgaben.</p><button className="primary-button" disabled={!assignee}>{editingTodoId?'Aktualisieren':'Hinzufügen'}</button>{editingTodoId&&<button type="button" className="secondary-button" onClick={closeTodoForm}>Abbrechen</button>}</form>}
-    <label className="module-search"><span aria-hidden="true">⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="To Dos suchen"/>{search&&<button type="button" onClick={()=>setSearch('')} aria-label="Suche löschen">×</button>}</label>
+    {open&&<form className="composer soft-card" onSubmit={create}><input placeholder="To Do" value={title} onChange={e=>setTitle(e.target.value)} required/><textarea placeholder="Beschreibung" value={description} onChange={e=>setDescription(e.target.value)}/><div className="form-row">{editingTodoId?<label>Für<select aria-label="Für" value={assignee} onChange={e=>setAssignee(todoAssignees.find(name=>name===e.target.value)??'')} required><option value="">Bitte wählen</option>{todoAssignees.map(name=><option key={name} value={name}>{name}</option>)}</select></label>:<div role="group" aria-label="Für"><small>Für (mehrere möglich)</small><div className="assignee-picks">{todoAssignees.map(name=><button type="button" key={name} aria-pressed={assignees.includes(name)} className={`filter-chip ${assignees.includes(name)?'active':''}`} onClick={()=>setAssignees(list=>list.includes(name)?list.filter(n=>n!==name):[...list,name])}>{name}</button>)}</div></div>}<label>Bis<input type="date" value={due} onChange={e=>setDue(e.target.value)} required/></label></div><p className="todo-privacy-note">Kinder sehen nur ihre eigenen Aufgaben.</p><button className="primary-button" disabled={editingTodoId?!assignee:assignees.length===0}>{editingTodoId?'Aktualisieren':assignees.length>1?`Für ${assignees.length} Personen hinzufügen`:'Hinzufügen'}</button>{editingTodoId&&<button type="button" className="secondary-button" onClick={closeTodoForm}>Abbrechen</button>}</form>}
+    {member?.role==='admin'&&<div className="todo-filters"><p className="filter-label">Person</p>{(['Alle',...todoAssignees] as const).map(name=><button type="button" key={name} className={`filter-chip ${personFilter===name?'active':''}`} onClick={()=>setPersonFilter(name)}>{name}</button>)}<p className="filter-label">Fällig</p>{dueFilters.map(f=><button type="button" key={f.key} className={`filter-chip ${dueFilter===f.key?'active':''}`} onClick={()=>setDueFilter(f.key)}>{f.label}</button>)}</div>}`n    <label className="module-search"><span aria-hidden="true">⌕</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="To Dos suchen"/>{search&&<button type="button" onClick={()=>setSearch('')} aria-label="Suche löschen">×</button>}</label>
     {member?.role!=='admin'&&openTodos.length===0
       ? <div className="todo-empty"><span aria-hidden="true">🎉</span><strong>Juhu!</strong><p>Alle offenen To Do erledigt.<br/>Nichts zu tun aktuell.</p></div>
       : <>
