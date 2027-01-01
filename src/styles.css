@@ -643,3 +643,14 @@ select, textarea { font: inherit; color: inherit; }
   .pet-svg *,.pet-need-bar i { animation:none !important;transition:none !important; }
   .pet-fx,.pet-ring { opacity:0; }
 }
+
+.todo-filters { display:flex;flex-wrap:wrap;gap:8px;margin:10px 0; }
+.todo-filters .filter-label { width:100%;margin:4px 0 0;font-size:12px;font-weight:800;color:#777d94; }
+.filter-chip { min-height:36px;padding:0 14px;border:1px solid #d9dce2;border-radius:999px;background:white;color:#20233a;font-weight:700; }
+.filter-chip.active { background:var(--brand-blue);border-color:var(--brand-blue);color:white; }
+.assignee-picks { display:flex;flex-wrap:wrap;gap:8px; }
+.todo-card.journal-entry { grid-template-columns:auto 1fr;cursor:default; }
+.todo-card.journal-entry:hover { transform:none; }
+.todo-card.journal-entry strong { display:inline; }
+.todo-card.journal-entry small { display:block;margin-top:2px; }
+.journal-icon { font-size:20px; }
